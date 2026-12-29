@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Cover Drive is a 3D limited-overs cricket game that runs in the browser.">
+  <meta name="theme-color" content="#11161c">
+  <title>Cover Drive</title>
+  <link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/boot/scene.webp" as="image">
+  <style>
+    /* the loading screen is styled here, not in the stylesheet, so it is right from the very first frame */
+    @font-face { font-family: "Archivo Variable"; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("/archivo.woff2") format("woff2-variations"); }
+    html, body { margin: 0; height: 100%; background: #0c1116; overflow: hidden; }
+    #boot { --p: 0; position: fixed; inset: 0; z-index: 9; background: #0c1116; color: #fff; overflow: hidden; font-family: "Archivo Variable", "Arial Narrow", Arial, sans-serif; font-variant-numeric: tabular-nums; transition: opacity .35s; }
+    #boot.off { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s, visibility 0s .35s; }
+    .b-scene { position: absolute; inset: -4%; background: url("/assets/boot/scene.webp") 50% 50% / cover; animation: b-push 14s ease-out both; }
+    .b-ball { position: absolute; left: 83%; top: 40%; width: clamp(140px, 20vw, 300px); aspect-ratio: 1; transform: translate(-50%, -50%); filter: drop-shadow(0 26px 30px rgba(0, 0, 0, .5)); }
+    .b-ball i { display: block; width: 100%; height: 100%; background: url("/assets/boot/ball.webp") 0 0 / 600% 400%; animation: b-x .16s steps(6) infinite, b-y .64s steps(4) infinite; }
+    .b-text { position: absolute; left: clamp(20px, 5vw, 84px); right: clamp(20px, 5vw, 84px); bottom: clamp(22px, 7vh, 72px); }
+    .b-text strong { display: block; font-size: clamp(60px, 11vw, 168px); line-height: .82; font-weight: 850; font-stretch: 68%; letter-spacing: -.02em; }
+    .b-text p { display: flex; justify-content: space-between; margin: clamp(18px, 4vh, 40px) 0 10px; font-size: 17px; font-weight: 600; } .b-text b { font-weight: 700; } .b-text em { font-style: normal; }
+    .b-text u { display: block; height: 4px; background: linear-gradient(#ffd23c, #ffd23c) 0 0 / calc(var(--p) * 100%) 100% no-repeat rgba(255, 255, 255, .22); transition: background-size .45s cubic-bezier(.3, .6, .3, 1); }
+    #boot.go .b-ball { animation: b-rush .5s cubic-bezier(.6, 0, .9, .5) forwards; } #boot.go .b-text { opacity: 0; transition: opacity .2s; } #boot.bad .b-ball, #boot.bad u, #boot.bad b { display: none; }
+    @keyframes b-push { from { transform: scale(1); } to { transform: scale(1.09); } } @keyframes b-x { to { background-position-x: 120%; } } @keyframes b-y { to { background-position-y: 133.333%; } } @keyframes b-rush { to { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(9); } }
+    @media (max-aspect-ratio: 1/1) { .b-ball { left: 60%; top: 32%; width: 52vw; } }
+    @media (prefers-reduced-motion: reduce) { .b-scene, .b-ball i { animation: none; } }
+  </style>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <canvas id="view" aria-label="Cricket match"></canvas>
+  <div id="ui"></div>
+  <div id="boot" role="status">
+    <div class="b-scene"></div>
+    <div class="b-ball"><i></i></div>
+    <div class="b-text"><strong>Cover<br>Drive</strong><p><span>Preparing the ground</span><b><em>0</em>%</b></p><u></u></div>
+  </div>
+  <noscript>Cover Drive needs JavaScript and WebGL 2.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

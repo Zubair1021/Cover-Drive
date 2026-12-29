@@ -1,0 +1,28 @@
+// Eight fictional player looks: body shape, face shape, skin blend, hair and beard.
+const f = (o) => o;
+export const LOOKS = [
+  { id: 'a', age: .08, muscle: .66, weight: .46, cm: 178, african: .12, asian: .3, caucasian: .58,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'nose/nose-hump-incr': .35, 'chin/chin-prominent-incr': .3, 'cheek/*-cheek-bones-incr': .3, 'head/head-oval': .4, 'mouth/mouth-lowerlip-volume-incr': .3, 'nose/nose-scale-vert-incr': .3 }),
+    skin: [['young_african_male', .34], ['young_caucasian_male', .66]], tint: [1.04, .98, .9], hair: 'short01', hairColor: [.035, .028, .024], brow: 0, beard: .92, eye: 'brown' },
+  { id: 'b', age: .16, muscle: .72, weight: .6, cm: 175, african: .15, asian: .35, caucasian: .5,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-round': .5, 'chin/chin-width-incr': .4, 'nose/nose-scale-horiz-incr': .45, 'head/head-fat-incr': .25, 'eyebrows/eyebrows-trans-down': .3, 'neck/neck-scale-horiz-incr': .4 }),
+    skin: [['middleage_african_male', .46], ['young_asian_male', .54]], tint: [1.04, .97, .88], hair: 'short02', hairColor: [.03, .024, .02], brow: 1, beard: .55, eye: 'brown' },
+  { id: 'c', age: .02, muscle: .58, weight: .42, cm: 176, african: .08, asian: .32, caucasian: .6,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-oval': .6, 'nose/nose-point-up': .25, 'chin/chin-height-incr': .3, 'mouth/mouth-upperlip-volume-incr': .3, 'cheek/*-cheek-volume-decr': .4, 'eyes/*-eye-scale-incr': .25 }),
+    skin: [['young_african_male', .24], ['young_asian_male', .76]], tint: [1.03, .96, .86], hair: 'culturalibre_hair_02', hairColor: [.045, .033, .026], brow: 2, beard: .22, eye: 'brown' },
+  { id: 'd', age: .1, muscle: .76, weight: .48, cm: 184, african: 1, asian: 0, caucasian: 0,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-oval': .3, 'cheek/*-cheek-bones-incr': .4, 'chin/chin-prominent-incr': .25, 'torso/torso-vshape-incr': .4 }),
+    skin: [['young_african_male', 1]], tint: [1, 1, 1], hair: null, hairColor: [.02, .018, .016], brow: 3, beard: .25, eye: 'brown' },
+  { id: 'e', age: .2, muscle: .74, weight: .52, cm: 190, african: .86, asian: 0, caucasian: .14,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-square': .4, 'chin/chin-width-incr': .4, 'nose/nose-scale-horiz-incr': .2, 'torso/measure-shoulder-dist-incr': .4 }),
+    skin: [['middleage_african_male', .82], ['young_asian_male', .18]], tint: [1, 1, 1], hair: null, hairColor: [.02, .018, .016], brow: 0, beard: .9, eye: 'brown' },
+  { id: 'f', age: .12, muscle: .68, weight: .48, cm: 187, african: 0, asian: .05, caucasian: .95,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'chin/chin-bones-incr': .4, 'nose/nose-scale-vert-incr': .35, 'forehead/forehead-scale-vert-incr': .3, 'head/head-square': .3, 'chin/chin-cleft-incr': .5 }),
+    skin: [['young_caucasian_male', 1]], tint: [1, .95, .9], hair: 'short04', hairColor: [.17, .1, .055], brow: 1, beard: .45, eye: 'green' },
+  { id: 'g', age: .22, muscle: .7, weight: .62, cm: 180, african: 0, asian: 0, caucasian: 1,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-fat-incr': .3, 'nose/nose-point-up': .4, 'chin/chin-width-incr': .4, 'neck/neck-scale-horiz-incr': .5, 'ears/*-ear-scale-incr': .3 }),
+    skin: [['middleage_caucasian_male', 1]], tint: [1.02, .93, .86], hair: 'short02', hairColor: [.3, .17, .08], brow: 2, beard: .7, eye: 'brownlight' },
+  { id: 'h', age: .06, muscle: .64, weight: .48, cm: 182, african: .05, asian: .15, caucasian: .8,
+    morphs: f({ 'eyebrows/eyebrows-angle-up': .45, 'expr/mouth-corner-puller': .10, 'head/head-invertedtriangular': .4, 'nose/nose-hump-incr': .3, 'chin/chin-prominent-incr': .4, 'cheek/*-cheek-bones-incr': .5}),
+    skin: [['young_caucasian_male2', .85], ['young_african_male', .15]], tint: [1.02, .95, .87], hair: 'short01', hairColor: [.07, .045, .03], brow: 0, beard: .8, eye: 'brownlight' },
+];

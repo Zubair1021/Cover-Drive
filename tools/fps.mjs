@@ -1,0 +1,10 @@
+import './turn.mjs';
+// Real-time frame pacing during a computer-played match.  DIST=folder node tools/fps.mjs [seconds=12] [quality=medium] [WxH=1600x900]
+import puppeteer from 'puppeteer-core';
+import { serve } from './serve.mjs';
+const [sec = 12, q = 'medium', size = '1600x900'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), h = await serve(process.env.DIST ?? 'dist'), b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist'], defaultViewport: { width, height } }), p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', String(e.stack ?? e).slice(0, 300)));
+try {
+  await p.goto(`${h.url}?debug&demo&q=${q}`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.ready, { timeout: 60000 }); await new Promise((r) => setTimeout(r, 2500));
+  const r = await p.evaluate((sec) => new Promise((ok) => { const a = window.app, gaps = [], cpu = [], long = [], T = a.tick.bind(a); let last = 0, t0 = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); a.tick = (dt) => { const s = performance.now(); T(dt); const ms = performance.now() - s; cpu.push(ms); if (ms > 12) long.push(a.game.phase + ' t=' + a.game.t.toFixed(2) + ' ' + ms.toFixed(0) + 'ms'); }; const f = (n) => { if (!t0) t0 = n; if (last) gaps.push(n - last); last = n; if (n - t0 < sec * 1000) requestAnimationFrame(f); else { gaps.sort((x, y) => x - y); cpu.sort((x, y) => x - y); const at = (v, k) => +v[Math.floor((v.length - 1) * k)].toFixed(1); ok({ fps: +(gaps.length / (n - t0) * 1000).toFixed(1), frameMs: { p50: at(gaps, .5), p95: at(gaps, .95), p99: at(gaps, .99), max: at(gaps, 1) }, cpuMs: { p50: at(cpu, .5), p95: at(cpu, .95), max: at(cpu, 1) }, long: long.slice(0, 14), scale: a.E.dyn, draws: a.E.R.info.render.calls, heapMB: +(performance.memory.usedJSHeapSize / 1e6).toFixed(1) }); } }; requestAnimationFrame(f); }), +sec);
+  console.log(JSON.stringify(r));
+} finally { await b.close(); h.close(); }

@@ -1,0 +1,3 @@
+import { expect, it } from 'vitest'; import { SHOTS } from '../src/players/actions'; import { PICKUP, packTrack, trackOf } from '../src/players/rig'; import { baked, bodies, strokes } from './man';
+/** every stored path is the one its stroke gives today */
+export const fresh = (mir: boolean) => { let at = 0; for (const s of strokes) { const c = SHOTS[s].clip, n = (Math.round((c.end + PICKUP) * 60) + 1) * 15, from = at + (mir ? n : 0); at += n * 2; it(`${s}${mir ? ' (left-hander)' : ''} (else: npm run swings)`, () => { expect(packTrack(trackOf(bodies[0], c, mir)).findIndex((v, i) => Math.abs(v - baked[from + i]) > 40)).toBe(-1); }); } };

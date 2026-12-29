@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { atPlane, copyBall, newBall, predict, solveDelivery, solveThrow, step } from '../src/sim/ball';
+import { makeDelivery, TYPES, BowlStyle } from '../src/sim/delivery';
+import { pickShot, strike, WINDOWS } from '../src/sim/shot';
+import { Match } from '../src/match/score';
+import { Rng } from '../src/core/math';
+const launch = (style: BowlStyle, k: number, tx: number, tz: number) => { const r = new Rng(5), d = makeDelivery(TYPES[style][k], style, tx, tz, 1, 1, r); d.tx = tx; d.tz = tz; d.kick = 0; const b = newBall(); b.p = [...d.release]; b.w = [...d.w]; b.swing = d.swing; b.v = solveDelivery(d); return { b, d }; };
+const line = (style: BowlStyle, k: number, tx = 0, tz = 3) => { const { b, d } = launch(style, k, tx, tz); return atPlane(b, 8.6, d.surface)!; };
+describe('delivery', () => {
+  it('pitches on the target for every ball type', () => { for (const s of Object.keys(TYPES) as BowlStyle[]) for (let k = 0; k < 4; k++) { const { b, d } = launch(s, k, .2, 3); while (!step(b, 1 / 240, d.surface)); expect(Math.abs(b.p[0] - .2), `${s}${k}`).toBeLessThan(.05); expect(Math.abs(b.p[2] - 3), `${s}${k}`).toBeLessThan(.2); } });
+  it('swing, spin and Magnus move the ball the right way by believable amounts', () => {
+    const straight = line('fast', 2).p[0], out = line('fast', 0).p[0], inn = line('fast', 1).p[0]; console.log('fast', straight, out, inn, 'arrive', line('fast', 0).t, 'h', line('fast', 0).p[1], line('fast', 0, 0, -.5).p[1], line('fast', 0, 0, 7.5).p[1]);
+    const off = line('offspin', 0), leg = line('legspin', 0), goo = line('legspin', 1); console.log('spin', off, leg, goo); expect(out - straight).toBeGreaterThan(.05); expect(inn - straight).toBeLessThan(-.05); expect(leg.p[0]).toBeGreaterThan(.2); expect(goo.p[0]).toBeLessThan(-.1); expect(leg.p[0]).toBeLessThan(1.3); });
+  it('fast ball reaches the bat in about half a second', () => { const t = line('fast', 2).t; expect(t).toBeGreaterThan(.42); expect(t).toBeLessThan(.62); });
+  it('topspin dips compared with backspin', () => { const mk = (w: number) => { const b = newBall(); b.p = [0, 2, 0]; b.v = [0, 0, 24]; b.w = [w, 0, 0]; const e = copyBall(b); for (let i = 0; i < 100; i++) step(e); return e.p[1]; }; expect(mk(230)).toBeLessThan(mk(-230) - .15); });
+});
+describe('batting', () => {
+  it('well-timed loft clears the rope, well-timed drive stays down', () => { const r = new Rng(3); let six = 0, ground = 0; const R: number[] = []; for (let i = 0; i < 200; i++) { const c = strike(pickShot('N', true, false, 0, .5, 4, false), 0, WINDOWS.normal, 0, .5, 34, 1, r); const b = newBall(); b.p = [0, .5, -8.6]; b.v = c.v; b.w = c.w; let d = 0; while (!step(b) && b.t < 12) d = Math.hypot(b.p[0], b.p[2]); R.push(d); if (d > 66) six++; const g = strike(pickShot('NE', false, false, .3, .4, 3, false), 0, WINDOWS.normal, .3, .4, 34, 1, r); if (g.v[1] < 2.2) ground++; } console.log('six', six / 200, 'ground', ground / 200, 'carry', Math.min(...R), Math.max(...R)); expect(six).toBeGreaterThan(110); expect(ground).toBeGreaterThan(180); });
+  it('a drive beats the field to the rope in a few seconds', () => { const b = newBall(); b.p = [0, .4, 0]; b.v = [0, 0, 31]; const s = predict(b, 9); const e = s.find((x) => x.p[2] > 60); console.log('to 60 m', e?.t); expect(e).toBeTruthy(); });
+  it('bad timing misses or mishits', () => { const r = new Rng(4); let bad = 0; for (let i = 0; i < 100; i++) if (strike(pickShot('N', false, false, 0, .5, 4, false), .12, WINDOWS.normal, 0, .5, 34, 1, r).kind !== 'middle') bad++; expect(bad).toBeGreaterThan(85); });
+  it('throw solver arrives at the stumps', () => { const s = solveThrow([30, 1.8, 20], [0, .5, 10], 30); const b = newBall(); b.p = [30, 1.8, 20]; b.v = s.v; for (let i = 0; i < Math.round(s.t * 240); i++) step(b); expect(Math.hypot(b.p[0], b.p[1] - .5, b.p[2] - 10)).toBeLessThan(.5); });
+});
+describe('scoring', () => {
+  const T = (n: string) => ({ name: n, short: n, players: Array.from({ length: 11 }, (_, i) => n + i), bowlers: [6, 7, 8, 9, 10] });
+  it('counts runs, extras, strike rotation and overs', () => { const m = new Match([T('A'), T('B')], 2, 0); m.ball({ runs: 1, bat: true }); expect(m.i.striker).toBe(1); m.ball({ runs: 0, bat: false, extra: 'wide' }); expect([m.i.runs, m.i.balls]).toEqual([2, 1]); m.ball({ runs: 6, bat: true, boundary: 6 }); m.ball({ runs: 4, bat: true, extra: 'noball', boundary: 4 }); expect(m.i.freeHit).toBe(true); expect(m.i.runs).toBe(13); m.ball({ runs: 0, bat: true }); expect(m.i.freeHit).toBe(false); m.ball({ runs: 0, bat: true }); m.ball({ runs: 0, bat: true }); const r = m.ball({ runs: 0, bat: true }); expect(r.overEnd).toBe(true); m.endOver(); expect(m.i.striker).toBe(0); expect(m.bowlerOptions()).not.toContain(6); });
+  it('handles wickets, all out and results', () => { const m = new Match([T('A'), T('B')], 1, 0, 2); m.ball({ runs: 4, bat: true, boundary: 4 }); expect(m.ball({ runs: 0, bat: false, wicket: { how: 'bowled', striker: true } }).newBatter).toBe(true); expect(m.i.bat[0].out).toBe('b B6'); expect(m.ball({ runs: 0, bat: false, wicket: { how: 'caught', fielder: 'B3', striker: true } }).inningsEnd).toBe(true); m.nextInnings(); expect(m.target).toBe(5); m.ball({ runs: 6, bat: true, boundary: 6 }); expect(m.inningsOver).toBe(true); m.nextInnings(); expect(m.result).toBe('B won by 2 wickets'); });
+  it('run out of the non-striker after a completed single', () => { const m = new Match([T('A'), T('B')], 1, 0); m.ball({ runs: 1, bat: true, wicket: { how: 'run out', fielder: 'B2', striker: false } }); expect(m.i.bat[1].out).toContain('run out'); expect(m.i.bat[0].runs).toBe(1); });
+});

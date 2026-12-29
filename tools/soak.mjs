@@ -1,0 +1,28 @@
+import './turn.mjs';
+// Plays whole matches at full speed without drawing, through the same inputs a person uses.
+//   node tools/soak.mjs [matches=1] [overs=2] [difficulty=normal] [skill=1]     skill: scales the scripted player's timing error
+import puppeteer from 'puppeteer-core';
+import { serve } from './serve.mjs';
+const host = process.env.DIST ? await serve(process.env.DIST) : { url: 'http://localhost:5199/', close() {} };
+const [N = 1, overs = 2, diff = 'normal', skill = 1] = process.argv.slice(2), one = async (k) => {
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'], defaultViewport: { width: 640, height: 360 }, protocolTimeout: 400000 }), p = await b.newPage(), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e.stack ?? e).slice(0, 500))); p.on('console', (m) => m.type() === 'error' && errs.add(m.text().slice(0, 300)));
+  try {
+    await p.goto(host.url + '?still&debug&q=low', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.ready, { timeout: 60000 });
+    const out = await p.evaluate(async ({ overs, diff, skill, k }) => {
+      const app = window.app; Object.assign(app.opts, { overs: +overs, difficulty: diff, autoRun: true, replays: k % 2 === 0, me: ['IND', 'ENG', 'PAK', 'WI'][k % 4], them: ['AUS', 'SA', 'NZ', 'SL'][k % 4], venue: ['harbour', 'crescent', 'foundry'][k % 3] }); await app.begin(k % 2); const g = app.game, tickle = () => new Promise((r) => setTimeout(r, 0)); app.paused = g.paused = false;
+      const log = [], stuck = [], grabs = {}; let had = null; let touch = 0, closest = 9, who = ''; let last = '', idle = 0, sim = 0, armed = false, worst = 0, slow = 0, plan = null, at = 0, n = 0, chose = false, replays = 0, was = '', phases = {}; const E0 = performance.now();
+      const click = () => { const l = [...document.querySelectorAll('.veil button')].filter((x) => !x.disabled); const q = l.find((x) => /chase/.test(x.textContent)) ?? l[0]; if (q) q.click(); };
+      for (; g.phase !== 'done' && sim < 9000; n++) {
+        const t0 = performance.now(); if (g.phase === 'flight' && g.userBats) { if (!armed) { armed = true; g.planBat(); plan = g.aiPlan; g.aiPlan = null; if (plan) plan.at = Math.max(.05, plan.at); } if (plan && g.ball.t >= plan.at) { g.aimDeg = ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: -135, W: -90, NW: -45 })[plan.aim]; if (g.aimDeg !== undefined) g.aimDeg *= g.hand; else g.aimDeg = null; g.strokeKey(plan.defend ? { defend: true } : { mode: plan.loft ? 'loft' : 'stroke', foot: ['auto', 'auto', 'front', 'back'][n % 4], special: n % 9 === 0 }); plan = null; } } else if (g.phase !== 'flight') armed = false;
+        if (g.userBowls) { if (g.phase === 'ready' && g.t > .5) { if (!chose) { chose = true; g.setType(Math.floor(Math.random() * 4)); g.marker.x = -.1 + Math.random() * .5; g.marker.z = 1 + Math.random() * 6; at = .85 + (Math.random() + Math.random() - 1) * .12 * skill; } g.bowlKey(); } else if (g.phase === 'runup' && g.meter >= at) { chose = false; g.bowlKey(); } }
+        if (g.phase === 'dead' && Math.random() < .02) g.skip(); if (g.phase !== was) { if (g.phase === 'replay') replays++; was = g.phase; } phases[g.phase] = (phases[g.phase] ?? 0) + 1;
+        g.update(1 / 60); if (g.holder !== had) { had = g.holder; if (had && g.phase !== 'ready') { const k = had.play?.kind ?? 'none', q = (grabs[k] ??= [0, 0, 0]); q[0]++; q[1] = Math.max(q[1], +g.grabbed.toFixed(3)); q[2] = +(q[2] + (g.grabbed > .1 ? 1 : 0)); } } if (g.phase !== 'replay' && g.phase !== 'wait') { const L = g.actors; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(L[i].pos[0] - L[j].pos[0], L[i].pos[2] - L[j].pos[2]); if (d < .5) { touch++; if (d < closest) { closest = d; who = g.phase + ' ' + [L[i], L[j]].map((a) => (a.role || (a === g.A ? 'striker' : a === g.B ? 'non-striker' : g.ump.includes(a) ? 'umpire' : L.indexOf(a) === g.match.i.bowler ? 'bowler' : 'fielder')) + ':' + (a.play?.kind ?? a.speed.toFixed(1))).join(' / '); } } } } const ms = performance.now() - t0; if (ms > worst && n > 60) worst = ms; if (ms > 6) slow++; sim += 1 / 60;
+        const m = g.match, key = m.cur + ':' + m.i.runs + ':' + m.i.wkts + ':' + m.i.balls + ':' + g.phase; if (key !== last) { last = key; idle = 0; } else if (++idle > 60 * 25) { stuck.push(key + ' t=' + g.t.toFixed(1) + ' ' + document.querySelector('#ui').innerText.replace(/\s+/g, ' ').slice(-260) + ' buttons=' + document.querySelectorAll('.veil button').length + ' game=' + (app.game === g)); break; }
+        if (g.phase === 'wait') { click(); await tickle(); } else if (n % 400 === 0) await tickle();
+      }
+      const m = g.match; return { k, sim: Math.round(sim), wall: Math.round((performance.now() - E0) / 1000), done: g.phase === 'done', result: m.result, inns: m.inns.map((i) => ({ team: i.team, r: i.runs, w: i.wkts, b: i.balls, x: i.extras, how: i.bat.filter((x) => x.out).map((x) => x.out).join(", "), f: i.bat?.reduce((s, x) => s + x.fours, 0), s: i.bat?.reduce((s, x) => s + x.sixes, 0) })), stuck, touch, closest: +closest.toFixed(2), who, worst: +worst.toFixed(1), slow, frames: n, avgMs: +((performance.now() - E0) / n).toFixed(2), replays, phases, grabs };
+    }, { overs, diff, skill: +skill, k }); return { ...out, errs: [...errs] };
+  } catch (e) { return { k, fail: String(e.stack ?? e).slice(0, 600), errs: [...errs] }; } finally { await b.close(); }
+};
+for (let k = 0; k < +N; k++) console.log(JSON.stringify(await one(k)));
+host.close();
