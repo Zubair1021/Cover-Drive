@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tex, VENUE } from './field';
+import { Boards } from './boards';
 
 export interface Venue { name: string; seats: [string, string]; night: boolean }
 const SEG = 96;
@@ -37,10 +38,8 @@ const STRUCT_GLSL = `varying vec4 vE; varying vec3 vW; uniform sampler2D uC; uni
     if (fy + d.y * .7 / d.z < .72 && .7 / d.z < t) c = vec3(.050, .038, .030); return c * lamp * on * k; }`;
 
 export class Stadium {
-  group = new THREE.Group(); lamps: THREE.Vector3[] = []; private led: THREE.ShaderMaterial; screenTex: THREE.CanvasTexture; screenCtx: CanvasRenderingContext2D; private lampMat: THREE.MeshBasicMaterial; private glow: THREE.Points; private struct!: THREE.MeshStandardMaterial;
+  group = new THREE.Group(); lamps: THREE.Vector3[] = []; boards!: Boards; screenTex: THREE.CanvasTexture; screenCtx: CanvasRenderingContext2D; private lampMat: THREE.MeshBasicMaterial; private glow: THREE.Points; private struct!: THREE.MeshStandardMaterial;
   constructor() {
-    this.led = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uTex: { value: null }, uI: { value: 1.6 }, uFlash: { value: 0 }, uC: { value: new THREE.Color('#fff') } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vU; uniform sampler2D uTex; uniform float uT, uI, uFlash; uniform vec3 uC; void main(){ float x = -vU.x * 11. + uT * .018; vec2 uv = vec2(x, vU.y); vec3 c = textureGrad(uTex, vec2(fract(x), vU.y), dFdx(uv) * .8, dFdy(uv) * .8).rgb; vec2 px = fract(vec2(vU.x * 5280., vU.y * 36.)); float fw = fwidth(vU.x * 5280.); float g = mix(.55 + .45 * step(.22, px.x) * step(.22, px.y), .82, smoothstep(.12, .45, fw)); float jt = fract(vU.x * 264.), jf = fwidth(vU.x * 264.); g *= 1. - .45 * (1. - smoothstep(0., .012 + jf, min(jt, 1. - jt))) * (1. - smoothstep(.1, .5, jf)); vec3 f = uC * (.35 + .65 * step(.5, fract(vU.x * 44. - uT * 2.5))); c = mix(c, f, uFlash); gl_FragColor = vec4((c + .006) * uI * g, 1.); }`, side: THREE.DoubleSide });
     this.lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.4, 10) });
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 256; this.screenCtx = sc.getContext('2d')!; this.screenTex = new THREE.CanvasTexture(sc); this.screenTex.colorSpace = THREE.SRGBColorSpace;
     this.glow = new THREE.Points();
@@ -90,7 +89,7 @@ export class Stadium {
           if (gK != 2. && gK != 7. && r < 118.) diffuseColor.rgb *= lf * mix(1., .46, uNightK); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMet;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gGlow;').replace('#include <aomap_fragment>', '{ vec2 q = standK(vW); if (length(vW.xz) < 112.) { reflectedLight.indirectSpecular *= gK == 2. ? .8 : q.x * .5; } }'); };
     const body = new THREE.Mesh(mergeGeometries(G), this.struct); body.matrixAutoUpdate = false; body.renderOrder = 8; this.group.add(body); for (const g of G) g.dispose(); G.length = 0;
     // --- LED perimeter boards + upper ribbon
-    const at0 = adTexture(ads); this.led.uniforms.uTex.value = at0; VENUE.uLed.value = at0; this.led.addEventListener('dispose', () => { at0.dispose(); if (VENUE.uLed.value === at0) VENUE.uLed.value = null; }); const strip = (r: number, y0: number, y1: number, tilt: number, seg: number) => { const g = new THREE.CylinderGeometry(r + tilt, r, y1 - y0, seg, 1, true); g.translate(0, (y0 + y1) / 2, 0); return new THREE.Mesh(g, this.led); };
+    this.boards = new Boards(ads); const strip = (r: number, y0: number, y1: number, tilt: number, seg: number) => { const g = new THREE.CylinderGeometry(r + tilt, r, y1 - y0, seg, 1, true); g.translate(0, (y0 + y1) / 2, 0); return new THREE.Mesh(g, this.boards.material); };
     this.group.add(strip(70, .07, 1.0, .16, SEG * 2), strip(U.r0 - .40, U.h0 - 1.35, U.h0 - .35, 0, SEG));
     const bk = new THREE.Mesh(new THREE.LatheGeometry([[70.05, .0], [70.05, .07], [70.21, 1.0], [70.15, 1.05], [70.42, 1.05], [70.9, 0]].map((p) => new THREE.Vector2(p[0] + .015, p[1])), SEG * 2), new THREE.MeshStandardMaterial({ color: '#14171b', roughness: .6, side: THREE.DoubleSide })); this.group.add(bk);
     // --- rope: instanced triangular foam wedges
@@ -114,12 +113,9 @@ export class Stadium {
   /** frees every geometry, material and texture this ground created */
   dispose() {
     this.group.traverse((o) => { const m = o as THREE.InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) x.dispose(); });
-    this.screenTex.dispose(); this.led.dispose(); this.lampMat.dispose(); concrete?.dispose(); concrete = null; this.group.clear();
+    this.screenTex.dispose(); this.boards.dispose(); this.lampMat.dispose(); concrete?.dispose(); concrete = null; this.group.clear();
   }
-  setNight(n: boolean) { this.lampMat.color.setRGB(...(n ? [9, 9.4, 10] : [.55, .57, .6]) as [number, number, number]); this.glow.visible = n; this.led.uniforms.uI.value = n ? 1.9 : 1.15; VENUE.uNightK.value = n ? 1 : 0; VENUE.uLedI.value = n ? 1.3 : 0; }
-  update(t: number, flash: number, color?: string) { this.led.uniforms.uT.value = t; VENUE.uLedT.value = t * .018; this.led.uniforms.uFlash.value = flash; if (color) this.led.uniforms.uC.value.set(color); }
+  setNight(n: boolean) { this.lampMat.color.setRGB(...(n ? [9, 9.4, 10] : [.55, .57, .6]) as [number, number, number]); this.glow.visible = n; this.boards.material.uniforms.uI.value = n ? 1.9 : 1.15; VENUE.uNightK.value = n ? 1 : 0; VENUE.uLedI.value = n ? 1.3 : 0; }
+  update(t: number) { this.boards.update(t); }
 }
-function adTexture(ads: { text: string; bg: string; fg: string }[]) {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const x = c.getContext('2d')!, w = 2048 / ads.length; ads.forEach((a, i) => { x.fillStyle = a.bg; x.fillRect(i * w, 0, w, 64); x.fillStyle = a.fg; x.globalAlpha = .18; x.beginPath(); x.moveTo(i * w, 64); x.lineTo(i * w + 60, 0); x.lineTo(i * w + 90, 0); x.lineTo(i * w + 30, 64); x.fill(); x.globalAlpha = 1; x.font = '800 40px "Archivo Variable", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(a.text, i * w + w / 2, 34, w - 40); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
-}
+

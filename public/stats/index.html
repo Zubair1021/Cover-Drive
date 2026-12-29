@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Cover Drive: visitors</title><link rel="icon" href="/favicon.svg">
+<style>
+@font-face { font-family: "Archivo Variable"; src: url(/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { --ink: #11161c; --mute: #5b6670; --line: #d9dde1; --bar: #0c6b3d; }
+* { box-sizing: border-box; margin: 0; } body { font: 500 15px/1.45 "Archivo Variable", "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: #fff; font-variant-numeric: tabular-nums; }
+header { background: var(--ink); color: #fff; padding: 22px 0; } main, header > div { width: min(860px, 100% - 36px); margin: 0 auto; } header > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; } h1 { font-size: 30px; font-weight: 800; font-stretch: 78%; } header a { color: #fff; }
+dl { display: grid; grid-template-columns: 1.6fr 1fr 1fr; border-bottom: 1px solid var(--line); } dl div { padding: 24px 20px 22px 0; } dl div + div { padding-left: 20px; border-left: 1px solid var(--line); } dt { color: var(--mute); } dd { margin: 0; font-weight: 800; font-size: 40px; line-height: 1.1; font-variant-numeric: normal; } dl div:first-child dd { font-size: 64px; } dd small { display: block; font: 500 14px/1.4 "Archivo Variable", Arial, sans-serif; color: var(--mute); margin-top: 6px; }
+h2 { font-size: 19px; margin: 28px 0 14px; } .plot { position: relative; height: 220px; margin-left: 34px; } .plot i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); } .plot i b { position: absolute; right: 100%; top: -10px; padding-right: 8px; font: 500 12px/20px "Archivo Variable", Arial, sans-serif; color: var(--mute); } .cols { position: absolute; inset: 0; display: flex; } .cols button { flex: 1; min-width: 0; border: 0; background: none; padding: 0; position: relative; font: inherit; color: inherit; } .cols span { position: absolute; bottom: 0; left: 50%; width: min(24px, 100% - 4px); transform: translateX(-50%); background: var(--bar); border-radius: 4px 4px 0 0; } .cols button:hover span, .cols button:focus span { background: #084a2a; } .cols button:focus-visible { outline: 2px solid var(--ink); } .cols em { position: absolute; left: 50%; transform: translateX(-50%); font: 700 13px/1 "Archivo Variable", Arial, sans-serif; margin-bottom: 6px; }
+.axis { display: flex; margin: 8px 0 0 34px; color: var(--mute); font-size: 12px; } .axis span { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; white-space: nowrap; } #tip { position: absolute; z-index: 2; background: var(--ink); color: #fff; padding: 9px 12px; font-size: 13px; pointer-events: none; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); } #tip strong { display: block; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; margin: 26px 0 14px; } th, td { text-align: right; padding: 8px 0; border-bottom: 1px solid var(--line); } th { color: var(--mute); font-weight: 500; } th:first-child, td:first-child { text-align: left; } footer { color: var(--mute); padding: 6px 0 40px; max-width: 64ch; } .note { padding: 40px 0; max-width: 60ch; } .note ol { padding-left: 20px; margin-top: 12px; } .note li { margin: 6px 0; } [hidden] { display: none !important; }
+@media (max-width: 620px) { dl { grid-template-columns: 1fr 1fr; } dl div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-bottom: 16px; } dl div:nth-child(2) { border-left: 0; padding-left: 0; } .axis span:nth-child(even) { visibility: hidden; } }
+</style>
+</head>
+<body>
+<header><div><h1>Who came to play</h1><a href="/">Open the game</a></div></header>
+<main>
+<p class="note" id="note">Counting…</p>
+<div id="all" hidden>
+<dl><div><dt>Players so far</dt><dd id="people"></dd></div><div><dt>Today</dt><dd id="today"></dd></div><div><dt>Matches started</dt><dd id="matches"></dd></div></dl>
+<h2>Players each day, last 14 days</h2><div class="plot" id="plot"><div class="cols" id="cols"></div><div id="tip" hidden></div></div><div class="axis" id="axis"></div>
+<table><thead><tr><th>Day</th><th>Players</th><th>Visits</th><th>Matches</th></tr></thead><tbody id="rows"></tbody></table>
+<footer>One browser counts as one player, so somebody on both a phone and a laptop counts twice. Player totals are close estimates, within about 1%. Days follow Pakistan time.</footer>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), n = (v) => v.toLocaleString('en-GB'), many = (v, one, more) => `${n(v)} ${v === 1 ? one : more}`, name = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
+const put = (tag, text, to) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; to?.append(e); return e; };
+function show(s) {
+  const t = s.days.at(-1); $('people').textContent = n(s.people); put('small', many(s.visits, 'visit', 'visits') + ' in all', $('people')); $('today').textContent = n(t.people); put('small', many(t.visits, 'visit', 'visits'), $('today')); $('matches').textContent = n(s.matches); put('small', n(t.matches) + ' today', $('matches'));
+  const max = Math.max(4, ...s.days.map((d) => d.people)), p = 10 ** Math.floor(Math.log10(max / 4)), step = Math.max(1, [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k * 4 >= max && Number.isInteger(k)) ?? Math.ceil(max / 4)), top = step * 4;
+  for (let i = 0; i <= 4; i++) { const g = put('i'); g.style.bottom = `${i * 25}%`; put('b', n(i * step), g); $('plot').prepend(g); }
+  const best = s.days.reduce((a, d) => (d.people > a.people ? d : a));
+  for (const d of s.days) {
+    const b = put('button', undefined, $('cols')), h = d.people / top * 100, long = name(d.day, { weekday: 'long', day: 'numeric', month: 'long' }); b.type = 'button'; b.setAttribute('aria-label', `${long}: ${many(d.people, 'player', 'players')}, ${many(d.visits, 'visit', 'visits')}, ${many(d.matches, 'match', 'matches')}`);
+    put('span', undefined, b).style.height = `${h}%`; if (d.people && (d === best || d === t)) put('em', n(d.people), b).style.bottom = `${h}%`;
+    const on = () => { const T = $('tip'); T.replaceChildren(); put('strong', many(d.people, 'player', 'players'), T); put('div', `${many(d.visits, 'visit', 'visits')}, ${many(d.matches, 'match', 'matches')}`, T); put('div', long, T); T.hidden = false; const w = $('plot').clientWidth, half = T.offsetWidth / 2; T.style.left = `${Math.min(w - half, Math.max(half - 30, b.offsetLeft + b.offsetWidth / 2))}px`; T.style.bottom = 'auto'; T.style.top = `${Math.max(40, 220 * (1 - h / 100) - 14)}px`; }, off = () => { $('tip').hidden = true; };
+    b.onpointerenter = b.onfocus = on; b.onpointerleave = b.onblur = off; put('span', name(d.day, { day: 'numeric', month: 'short' }), $('axis'));
+  }
+  for (const d of [...s.days].reverse()) { const r = put('tr', undefined, $('rows')); put('td', name(d.day, { weekday: 'short', day: 'numeric', month: 'long' }), r); for (const v of [d.people, d.visits, d.matches]) put('td', n(v), r); }
+  $('note').hidden = true; $('all').hidden = false;
+}
+function setup() {
+  const N = $('note'); N.outerHTML = '<div class="note" id="note"><h2>The counter has nowhere to save yet</h2><ol><li>Open this project in the Vercel dashboard and choose Storage.</li><li>Create an Upstash Redis database on the free plan and connect it to this project.</li><li>Go to Deployments and redeploy the latest one.</li></ol></div>';
+}
+fetch('/api/stats').then((r) => { if (!r.ok) throw 0; return r.json(); }).then((s) => (s.ready ? show(s) : setup())).catch(() => { $('note').textContent = 'The numbers could not be loaded. Reload the page to try again.'; });
+</script>
+</body>
+</html>

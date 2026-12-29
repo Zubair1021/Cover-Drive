@@ -4,7 +4,7 @@ const url = (f: string) => `${import.meta.env.BASE_URL}assets/tex/${f}`;
 export async function tex(f: string, srgb: boolean, aniso: number, repeat = true) { const t = await new THREE.TextureLoader().loadAsync(url(f)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; }
 
 /** Venue state shared by the ground, stands and crowd shaders. */
-export const VENUE = { uNightK: { value: 1 }, uLed: { value: null as THREE.Texture | null }, uLedT: { value: 0 }, uLedI: { value: 0 } };
+export const VENUE = { uNightK: { value: 1 }, uLed: { value: null as THREE.Texture | null }, uLedT: { value: 0 }, uLedI: { value: 0 }, /** colour the boards throw on the grass during a show, and how much of it */ uShow: { value: new THREE.Vector4() } };
 
 /** One small tiling noise map (R, G broad fbm; B fine fbm; A grit) replaces dozens of hash calls per pixel and mips cleanly at distance. */
 let noise: THREE.DataTexture | null = null;
@@ -38,11 +38,11 @@ export async function buildField(aniso: number) {
   const [g, gn, p, pn] = await Promise.all([tex('grass.webp', true, aniso), tex('grass_n.webp', false, 2), tex('pitch.webp', false, aniso), tex('pitch_n.webp', false, 2)]);
   const geo = new THREE.CircleGeometry(78, 72); geo.rotateX(-Math.PI / 2);
   const m = new THREE.MeshStandardMaterial({ map: g, roughness: .9, envMapIntensity: .6 });
-  const u = { uGn: { value: gn }, uP: { value: p }, uPn: { value: pn }, uNz: { value: noiseTex() }, uWear: { value: .35 }, uWet: { value: 0 }, uLed: VENUE.uLed, uLedT: VENUE.uLedT, uLedI: VENUE.uLedI }; m.userData.u = u;
+  const u = { uGn: { value: gn }, uP: { value: p }, uPn: { value: pn }, uNz: { value: noiseTex() }, uWear: { value: .35 }, uWet: { value: 0 }, uLed: VENUE.uLed, uLedT: VENUE.uLedT, uLedI: VENUE.uLedI, uShow: VENUE.uShow }; m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uGn, uP, uPn, uLed; uniform float uWear, uWet, uLedT, uLedI; float gR, gPitch, gSpec; vec3 gN; ${FIELD_GLSL}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uGn, uP, uPn, uLed; uniform float uWear, uWet, uLedT, uLedI; uniform vec4 uShow; float gR, gPitch, gSpec; vec3 gN; ${FIELD_GLSL}
       float cov(float d, float f){ return clamp(.5 - d / max(f, 1e-4), 0., 1.); }
       float box(vec2 p, vec2 b){ vec2 q = abs(p) - b; return max(q.x, q.y); }
       /* wide shrinkage cracks: distance to the nearest cell border */
@@ -84,7 +84,7 @@ export async function buildField(aniso: number) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
       .replace('#include <lights_physical_pars_fragment>', TURF_LIGHT).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = gPitch > .01 ? gSpec * (1.2 - gR) * 2. : 0.;')
-      .replace('#include <emissivemap_fragment>', `if (uLedI > 0.) { float r = length(P); if (r > 58.) { float a = atan(P.x, P.y) / 6.28318; vec3 l = textureLod(uLed, vec2(fract(-(a < 0. ? a + 1. : a) * 11. + uLedT), .5), 3.5).rgb; totalEmissiveRadiance += l * uLedI * (diffuseColor.rgb * 1.8 + .012) * exp(-(69.9 - min(r, 69.9)) * .42); } }`);
+      .replace('#include <emissivemap_fragment>', `if (uLedI > 0.) { float r = length(P); if (r > 58.) { float a = atan(P.x, P.y) / 6.28318; vec3 l = textureLod(uLed, vec2(fract(-(a < 0. ? a + 1. : a) * 11. + uLedT), .5), 3.5).rgb; l = mix(l, uShow.rgb * 1.5, uShow.a); totalEmissiveRadiance += l * uLedI * (diffuseColor.rgb * 1.8 + .012) * exp(-(69.9 - min(r, 69.9)) * .42); } }`);
   };
   const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 5; return mesh; // drawn after players and blades so hidden turf is never shaded
 }

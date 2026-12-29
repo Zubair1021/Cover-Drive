@@ -40,6 +40,10 @@ Heavy tools queue behind one another at low priority, so they do not slow the co
 
 ## Deploy
 
-The game is a static site. `vercel.json` and `render.yaml` hold the build command, output folder and cache headers, so either service can import the repository without more setup.
+The game itself is a static site. `vercel.json` and `render.yaml` hold the build command, output folder and cache headers, so either service can import the repository without more setup.
+
+## Visitors
+
+`/stats` shows how many people opened the game and how many matches they started. `api/visit.js` and `api/stats.js` run as Vercel functions and keep the totals in Redis: add Upstash Redis to the project under Storage in the Vercel dashboard, then redeploy. A browser is counted by a random number it makes up itself; no name, address or cookie is stored. On Render, which only serves files here, nothing is counted.
 
 Asset sources and licences are in [CREDITS.md](CREDITS.md).
