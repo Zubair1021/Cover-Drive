@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batterMood, bowlerMood, Form, greenZone, windows, type Mood } from '../src/match/mood';
+import { batterMood, bowlerMood, drive, Form, greenZone, groove, RHYTHM, windows, ZONE, type Mood } from '../src/match/mood';
 import { WINDOWS } from '../src/sim/shot';
 const Z = { lo: .80, hi: .90 };
 describe('aggression', () => {
@@ -10,4 +10,7 @@ describe('aggression', () => {
     f.ball({ runs: 0, bat: false }, 0, .8, 9, 0, true); expect(f.confidence(0, .8)).toBeLessThan(c1); f.rest(8); expect(f.energy(9)).toBeGreaterThan(e1 + .05); for (let i = 0; i < 99; i++) f.ball({ runs: 0, bat: false }, 0, .8, 9, 2, true); expect(f.confidence(0, .8)).toBeGreaterThan(0); expect(f.energy(9)).toBeGreaterThan(0);
   });
   it('the computer attacks a new batter and tightens up at the end', () => { const s = { conf: .5, energy: .9, ballsLeft: 40, powerplay: false, justOut: false, lastTwo: 1 }; expect(bowlerMood(s)).toBe(1); expect(bowlerMood({ ...s, justOut: true })).toBe(2); expect(bowlerMood({ ...s, ballsLeft: 6 })).toBe(0); expect(bowlerMood({ ...s, energy: .2, justOut: true })).toBe(0); expect([.1, .4, .9].map(batterMood)).toEqual([0, 1, 2]); });
+  it('a bowler earns the best ball with dots and wickets, and loses it to boundaries', () => { const f = new Form(); expect(f.rhythm(3, .8)).toBeLessThan(RHYTHM); for (let i = 0; i < 6; i++) f.ball({ runs: 0, bat: false }, 0, .8, 3, 1, false, .8); expect(f.rhythm(3, .8)).toBeGreaterThan(RHYTHM); f.ball({ runs: 6, bat: true, boundary: 6 }, 0, .8, 3, 1, false, .8); f.ball({ runs: 4, bat: true, boundary: 4 }, 0, .8, 3, 1, false, .8); expect(f.rhythm(3, .8)).toBeLessThan(RHYTHM); });
+  it('one good ball does not make a spell, a wicket nearly does', () => { const f = new Form(); f.ball({ runs: 0, bat: false }, 0, .8, 3, 1, false, .8); expect(f.rhythm(3, .8)).toBeLessThan(.5); f.ball({ runs: 0, bat: false, wicket: { how: 'bowled', striker: true } }, 0, .8, 3, 1, false, .8); expect(f.rhythm(3, .8)).toBeGreaterThan(RHYTHM); f.spend(3, .8); expect(f.rhythm(3, .8)).toBeLessThan(.6); });
+  it('belief helps both sides, within reason', () => { expect(drive(1)).toBeGreaterThan(drive(0)); expect(drive(ZONE)).toBeLessThan(1.08); expect(groove(1).move).toBeGreaterThan(groove(0).move); expect(groove(1).stray).toBeLessThan(groove(0).stray); expect(groove(1).pace).toBeLessThan(1.02); });
 });

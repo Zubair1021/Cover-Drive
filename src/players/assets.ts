@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { press } from '../core/press';
 import { Body, PlayersMeta, unpackTracks } from './rig';
 import { SHOTS } from './actions';
 import { Motion, MotionData } from './motion';
@@ -15,7 +16,7 @@ export class PlayerAssets {
   private looks = new Map<string, { body: Body; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; skin: THREE.Texture }>();
   private geos = new Map<string, THREE.BufferGeometry>(); private tl = new THREE.TextureLoader();
 
-  async tex(f: string, srgb: boolean, aniso = 4) { const t = await this.tl.loadAsync(url(f)); t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+  async tex(f: string, srgb: boolean, aniso = 4) { const t = await this.tl.loadAsync(url(f)); t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return /hair|kit\.webp/.test(f) ? t : press(t); }
   async loadShared() {
     const [meta, motion, sb, kit, kitN, hair, sw] = await Promise.all([fetch(url('players/players.json')).then((r) => r.json()), fetch(url('players/motion.json')).then((r) => r.json()), bin('players/shared.bin'), this.tex('players/kit.webp', false), this.tex('players/kit_n.webp', false), this.tex('players/hair.webp', false), bin('players/swings.bin').catch(() => null)]); if (sw) unpackTracks(new Int16Array(sw), Object.values(SHOTS).map((s) => s.clip));
     this.meta = meta; this.motion = new Motion(motion as MotionData, this.meta.bones.map((b) => b[0])); this.kit = kit; this.kitN = kitN; this.hair = hair;

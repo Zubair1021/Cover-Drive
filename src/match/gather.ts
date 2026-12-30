@@ -1,7 +1,7 @@
 // How a fielder meets the ball: which kind of take fits the run, the ball and the time left, and the timing of feet and hands.
 // The hands follow the real ball from in front, close round it at contact and then give with it; nothing pulls the ball in.
 import { clamp, smooth, V3, wrapPi } from '../core/math';
-import { frontDive, leap, Move, sideDive } from '../players/dives';
+import { frontDive, leap, Move, sideDive, slide } from '../players/dives';
 import { barrierClip, catchClip, gloveClip, scoopClip, swoopClip, TakeClip } from '../players/takes';
 import type { Actor } from './actor';
 import type { Take } from './fielding';
@@ -12,10 +12,11 @@ export interface Grab { kind: 'catch' | 'pickup' | 'dive' | 'gather'; name: stri
 export function choose(a: Actor, it: Meet, r: { next(): number }, keeper = false): Grab {
   const s = a.ch.body.s, vx = it.v[0], vz = it.v[2], vl = Math.hypot(vx, vz) || 1, tx = it.p[0] - a.pos[0], tz = it.p[2] - a.pos[2], d = Math.hypot(tx, tz) || 1, ux = tx / d, uz = tz / d, h = it.p[1] / s, far = it.take === 'dive' || it.take === 'diveCatch', left = it.t;
   let fx = -vx / vl, fz = -vz / vl; if (vl < 2 && d > 1) { fx = ux; fz = uz; }
-  if ((far && d > 1.0) || (it.take === 'catchHigh' && h > 2.12)) {
+  if ((far && d > 1.0) || (it.take === 'catchHigh' && h > 2.12) || it.take === 'flick') {
     // full-length efforts: the run-up speed, the angle of the ball and its height choose the movement
     const square = ux * -vx / vl + uz * -vz / vl, pace = clamp(Math.min((d - 1.05) / .52, (d - 1.1) / Math.max(.4, left - .25)), 1.3, 5.6); let m: Move, yaw = Math.atan2(fx, fz), mir = false, both = true;
-    if (!far) { m = leap(h); mir = r.next() < .5; both = false; } else if ((square > .62 || vl < 3) && h < .75) { m = frontDive(pace, h); yaw = Math.atan2(ux, uz); }
+    if (!far) { m = leap(h); mir = r.next() < .5; both = false; } else if (it.take === 'dive' && h < .22 && d > 2.4 && r.next() < .6) { m = slide(pace, h); yaw = Math.atan2(ux, uz); mir = r.next() < .75; both = false; }
+    else if ((square > .62 || vl < 3) && h < .75) { m = frontDive(pace, h); yaw = Math.atan2(ux, uz); }
     else { m = sideDive(pace, h, h > .30 && r.next() < .45); both = m.ball[0] > 0 && !m.one; yaw = Math.atan2(-uz, ux); if (Math.sin(yaw) * -vx + Math.cos(yaw) * -vz < 0) { yaw = Math.atan2(uz, -ux); mir = true; } }
     const lead = Math.min(-m.clip.start, left), on = m.kind === 'dive' ? m.go(-lead) * s : 0, at = spot(it.p, m.ball, yaw, mir, s); return { kind: m.kind === 'leap' ? 'catch' : 'dive', name: m.kind, T: null, m, x: at[0] + ux * on, z: at[1] + uz * on, yaw, mir, both, lead, free: m.kind === 'dive' ? Math.max(.6, m.up - .26) : .5 };
   }

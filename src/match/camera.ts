@@ -3,7 +3,7 @@ import type { Engine } from '../core/engine';
 import { clamp, damp, lerp, V3 } from '../core/math';
 import type { Actor } from './actor';
 
-export type Shot = 'batting' | 'bowling' | 'follow' | 'runs' | 'close' | 'orbit' | 'replay' | 'menu' | 'cine' | 'rope' | 'keeper' | 'shy' | 'stand' | 'huddle';
+export type Shot = 'batting' | 'bowling' | 'follow' | 'runs' | 'close' | 'orbit' | 'replay' | 'menu' | 'cine' | 'rope' | 'keeper' | 'shy' | 'stand' | 'huddle' | 'umpire';
 export interface ReplayAngle { pos: V3; look: V3 | null; /** 0 = locked off, 1 = pan with the ball */ track: number; fov: number; blur: number; /** go exactly where told */ hard?: boolean }
 
 export class CameraRig {
@@ -58,11 +58,12 @@ export class CameraRig {
       /** the whole celebration, moving with whoever leads it */
       case 'huddle': { const s = this.subject; if (s) { if (this.snap) { const r = Math.hypot(s.pos[0], s.pos[2]) || 1; this.closeA = Math.atan2(-s.pos[0] / r, -s.pos[2] / r) + (r < 14 ? 2.4 : .5); } const a = this.closeA + this.t * .05, D = 10.5 - Math.min(2.5, this.t * .8); p = [s.pos[0] + Math.sin(a) * D, 1.9, s.pos[2] + Math.cos(a) * D]; l = [s.pos[0], 1.12, s.pos[2]]; fov = 25; F = D; A = .5; kp = 3.5; kl = 7; } break; }
       case 'close': { const s = this.subject; if (s) { if (this.snap) this.closeA = this.clearAngle(s); const a = s.yaw + this.closeA + Math.sin(this.t * .3) * .1; const D = this.full ? 6.4 : 4; p = [s.pos[0] + Math.sin(a) * D, this.full ? 1.2 : 1.55, s.pos[2] + Math.cos(a) * D]; l = [s.pos[0], this.full ? 1.16 : 1.42, s.pos[2]]; fov = this.full ? 23 : 25; F = D; A = 1; kp = 4; kl = 5; } break; }
+      case 'umpire': { const s = this.subject; if (s) { if (this.snap) this.closeA = this.clearAngle(s); const a = s.yaw + this.closeA * .8, D = 4.7 - Math.min(.35, this.t * .16); p = [s.pos[0] + Math.sin(a) * D, 1.40, s.pos[2] + Math.cos(a) * D]; l = [s.pos[0], 1.40, s.pos[2]]; fov = 27; F = D; A = .9; kp = 4; kl = 5; } break; }
       case 'replay': { const a = this.angle!; p = a.pos; const w = a.track; l = a.look ? [lerp(a.look[0], ball[0], w), lerp(a.look[1], ball[1], w), lerp(a.look[2], ball[2], w)] : [...ball]; fov = a.fov; F = Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]); A = a.blur; kl = 14; if (a.hard) { kp = kl = 400; this.fov = fov * tall ** .5; } break; }
       case 'orbit': { const a = this.t * .05 + 2.6; p = [Math.sin(a) * 34, 9 + Math.sin(this.t * .1) * 2, Math.cos(a) * 34]; l = [0, 2, 0]; fov = 42; break; }
       case 'menu': { const s = this.subject, a = Math.sin(this.t * .10) * .16 + .10, c = s ? s.pos : [0, 0, 0], w = (innerWidth - this.inset) / innerHeight, d = 5.8 * clamp(.82 / w, 1, 1.7); p = [c[0] + .7 + Math.sin(a) * d, 1.35, c[2] + Math.cos(a) * d]; l = [c[0] + .7, .93, c[2]]; fov = 27; F = d; A = .32; kp = 3; kl = 3; break; }
     }
-    if (this.shot !== 'close' && this.shot !== 'replay' && this.shot !== 'menu' && this.shot !== 'cine') fov = Math.min(74, fov * tall ** .8); else if (this.shot !== 'menu') fov *= tall ** .5;
+    if (this.shot !== 'close' && this.shot !== 'umpire' && this.shot !== 'replay' && this.shot !== 'menu' && this.shot !== 'cine') fov = Math.min(74, fov * tall ** .8); else if (this.shot !== 'menu') fov *= tall ** .5;
     if (this.snap) { this.p = [...p]; this.l = [...l]; this.fov = fov; this.snap = false; if (this.shot !== 'follow') this.dir = [0, -1]; }
     else for (let k = 0; k < 3; k++) { this.p[k] = damp(this.p[k], p[k], kp, dt); this.l[k] = damp(this.l[k], l[k], kl, dt); }
     this.fov = damp(this.fov, fov, 4, dt); this.shake = damp(this.shake, 0, 7, dt); const c = E.cam, s = this.shake, t = performance.now() * .001, hh = this.shot === 'close' || this.shot === 'menu' ? .004 : 0;

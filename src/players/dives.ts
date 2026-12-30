@@ -87,6 +87,21 @@ export function frontDive(v: number, h: number, bat = false): Move {
   }
   return { clip: new Clip(tidy(keys)), ball: [0, h, Bz], go: (t) => Math.min(Z(t), end), axis: 2, down: [land, g + .62], up: g + 1.25, kind: 'dive' };
 }
+/** feet first on one hip beside a rolling ball: one hand picks it up on the way past, the front foot digs in and the slide itself brings the player up */
+export function slide(v: number, h: number): Move {
+  v = clamp(v, 1.6, 5.6); h = clamp(h, .036, .4); const off = -.20, land = -.05, Z = path(v, off, land, 7.4), z0 = Z(0), end = Z(3), ft = (x: number, y: number, z: number, yaw: number, p: number) => [x, y, z, yaw, p], z1 = Z(.16), z2 = Z(.34);
+  const keys: K[] = [
+    [-.52, { ...READYF, pel: [0, .90, 0], pr: [20, 0, 0], sp: [12, 6, 0], hd: [-22, 0, 0], hl: [.24, .92, -.16], hr: [-.22, .88, .28], el: [.6, -.2, -.8], er: [-.6, -.2, -.6], fl: ft(.09, 0, .18, 0, 4), fr: ft(-.10, .12, -.36, -4, 50), gl: .2, gr: .2 }],
+    [-.32, { pel: [.02, .66, Z(-.32) - .06], pr: [10, 6, 8], sp: [18, 0, 0], hd: [-24, 0, 0], hl: [.38, .60, Z(-.32) + .16], hr: [-.36, .84, Z(-.32) - .06], fl: ft(.10, .02, Z(-.32) - .06, 10, 40), fr: ft(-.12, .10, Z(-.32) + .42, 0, -8), kn: [10, -4] }],
+    [-.12, { pel: [.02, .30, Z(-.12) - .06], pr: [-6, 10, 14], sp: [24, 4, -4], hd: [-14, 6, -6], hl: [.40, .26, Z(-.12) + .30], hr: [-.40, .46, Z(-.12) - .22], el: [.8, .2, -.5], er: [-.7, .1, -.7], fl: ft(-.02, .07, Z(-.12) + .16, -38, 62), fr: ft(-.13, .07, Z(-.12) + .72, -4, -18), kn: [62, -8], gl: .15, gr: .1 }],
+    [0, { pel: [.02, .18, z0 - .04], pr: [-8, 12, 16], sp: [30, 6, -6], hd: [-12, 8, -6], hl: [.36, h + .07, z0 + .34], hr: [-.42, .30, z0 - .28], fl: ft(-.03, .07, z0 + .20, -44, 66), fr: ft(-.13, .06, z0 + .80, -4, -22), kn: [70, -8], gl: .62, gr: .1 }],
+    [.16, { pel: [.02, .18, z1 - .02], pr: [0, 8, 12], sp: [30, 0, -4], hd: [-18, 0, 0], hl: [.26, .40, z1 + .42], hr: [-.34, .14, z1 - .10], el: [.8, -.5, -.4], er: [-.8, -.4, -.5], fl: ft(-.02, .07, z1 + .16, -42, 66), fr: ft(-.13, .05, z1 + .76, -4, -14), gl: .85 }],
+    [.34, { pel: [.01, .36, z2 + .04], pr: [22, 4, 6], sp: [24, 0, 0], hd: [-24, 0, 0], hl: [.16, .56, z2 + .50], hr: [-.18, .50, z2 + .44], el: [.8, -.6, -.3], er: [-.8, -.6, -.3], fl: ft(.06, .06, z2 - .12, -16, 70), fr: ft(-.13, 0, z2 + .52, -4, 0), kn: [24, -4], gl: .85, gr: .3 }],
+    [.60, { pel: [0, .74, end + .02], pr: [18, 0, 0], sp: [14, 0, 0], hd: [-20, 0, 0], hl: [.11, .90, end + .38], hr: [-.11, .90, end + .36], el: [.7, -.7, -.3], er: [-.7, -.7, -.3], fl: ft(.10, .04, end - .24, 4, 44), fr: ft(-.13, 0, end + .22, -6, 0), kn: [4, 0], gr: .5 }],
+    [.90, { pel: [0, .955, end], pr: [4, 0, 0], sp: [4, 0, 0], hd: [-6, 0, 0], hl: [.12, 1.08, end + .26], hr: [-.12, 1.08, end + .26], fl: ft(.13, 0, end - .04, 8, 4), fr: ft(-.13, 0, end + .06, -10, 0), gr: .7 }],
+  ];
+  return { clip: new Clip(tidy(keys)), ball: [.36, h, z0 + .42], go: (t) => Math.min(Z(t), end), axis: 2, down: [land, .78], up: .90, kind: 'dive', one: true };
+}
 /** jump for a ball going overhead: gather, two-foot spring, one hand at full stretch, soft landing. h: 2.1 to 2.75 m */
 export function leap(h: number, drift = 0): Move {
   h = clamp(h, 2.0, 2.8); const rise = h - 2.02, T = Math.sqrt(2 * Math.max(.06, rise) / 9.81), y0 = 1.0, d = drift, x = (t: number) => d * (t + T + .3), foot = (X: number, y: number, z: number, yaw: number, p: number) => [X, y, z, yaw, p];

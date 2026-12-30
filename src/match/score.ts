@@ -30,6 +30,12 @@ export class Match {
   bowlerOptions() { const i = this.i; let o = this.bowlTeam.bowlers.filter((b) => b !== i.lastBowler && i.bowl[b].balls < this.maxOvers() * 6); if (!o.length) o = this.bowlTeam.bowlers.filter((b) => b !== i.lastBowler); return o; }
   setBowler(n: number) { this.i.bowler = n; }
   nextInnings() { if (this.cur === 0) { this.inns.push(this.make(1 - this.first)); this.cur = 1; return true; } this.finish(); return false; }
+  /** the batting side's chance of winning, 0..1, from runs, balls and wickets left */
+  get chance() {
+    const i = this.i, left = this.ballsLeft, w = this.wickets - i.wkts, all = this.overs * 6; if (this.cur === 1) { if (i.runs >= this.target) return 1; if (!left || !w) return 0; }
+    const rate = 1.32 + .5 / Math.sqrt(this.overs), more = w ? left * rate * (.40 + .60 * Math.min(1, w * 12 / Math.max(1, left))) : 0, gap = i.runs + more - (this.cur ? this.target - .5 : all * rate), sd = this.cur ? Math.max(1.4, Math.sqrt(left) * 1.9) : 4 + Math.sqrt(all) * 2.1;
+    return Math.min(.99, Math.max(.01, 1 / (1 + Math.exp(-1.7 * gap / sd))));
+  }
   get runsWinner() { const [a, b] = this.inns; return !b || a.runs === b.runs ? -1 : b.runs > a.runs ? b.team : a.team; }
   finish() { this.done = true; const [a, b] = this.inns, A = this.teams[a.team], B = this.teams[b.team]; if (b.runs > a.runs) { const w = this.wickets - b.wkts; this.result = `${B.name} won by ${w} wicket${w === 1 ? '' : 's'}`; } else if (b.runs === a.runs) this.result = 'Match tied'; else { const r = a.runs - b.runs; this.result = `${A.name} won by ${r} run${r === 1 ? '' : 's'}`; } return b.runs > a.runs ? b.team : b.runs === a.runs ? -1 : a.team; }
 }

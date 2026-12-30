@@ -19,7 +19,7 @@ export class Actor {
   private from = new Pose(); private cur = new Pose(); /** what was on screen in the last frame */ private was = new Pose(); private fresh = true; private lastYaw = 0; private clock = Math.random() * 9; private easy = false; /** leaning on the bat: no tapping, no shifting of the feet */ still = false; private fade = 0; private fadeT = .2; private mode = ''; private lw = 0; private smoothYaw = 0; info = -1; role = '';
   constructor(public ch: Character, private motion: Motion) { this.pos = ch.pos; this.idle = Math.random() < .5 ? 'idle' : 'idle2'; }
   /** instant placement (used on camera cuts) */
-  place(x: number, z: number, yaw: number) { this.pos[0] = x; this.pos[1] = 0; this.pos[2] = z; this.yaw = this.yawT = yaw; this.vel = [0, 0, 0]; this.speed = 0; this.target = null; this.play = null; this.fade = 0; this.mode = ''; this.reach = null; this.reachW = 0; this.hasBall = false; this.cheer = 0; this.cheerW = 0; this.lw = 0; this.fresh = true; this.lastYaw = yaw; this.easy = this.still = false; }
+  place(x: number, z: number, yaw: number) { this.pos[0] = x; this.pos[1] = 0; this.pos[2] = z; this.yaw = this.yawT = yaw; this.vel = [0, 0, 0]; this.speed = 0; this.target = null; this.play = null; this.stride = null; this.fade = 0; this.mode = ''; this.reach = null; this.reachW = 0; this.hasBall = false; this.cheer = 0; this.cheerW = 0; this.lw = 0; this.fresh = true; this.lastYaw = yaw; this.easy = this.still = false; }
   goto(x: number, z: number, speed = 6.6, stopR = .12) { this.target = [x, z]; this.maxSpeed = speed; this.stopR = stopR; }
   face(x: number, z: number) { this.yawT = Math.atan2(x - this.pos[0], z - this.pos[2]); }
   act(kind: string, clip: Clip, o: Partial<Play> = {}, fade = .16) { this.startFade(fade); this.easy = false; this.play = { clip, t: clip.start, rate: 1, mir: false, end: clip.end, kind, ...o }; return this.play; }
@@ -58,6 +58,13 @@ export class Actor {
     if (!this.planted || this.fresh || home.some((q, i) => Math.hypot(q[0] - this.planted![i].x, q[1] - this.planted![i].z) > .5)) { this.planted = home.map(([x, z]) => ({ x, z, u: 1, fx: x, fz: z, tx: x, tz: z })); return; }
     const F = this.planted; F.forEach((f, i) => { const [hx, hz] = home[i], off = Math.hypot(hx - f.x, hz - f.z), o = F[1 - i]; if (f.u >= 1 && o.u >= 1 && off > .07 && off >= Math.hypot(home[1 - i][0] - o.x, home[1 - i][1] - o.z) - 1e-4) { f.u = 0; f.fx = f.x; f.fz = f.z; } if (f.u < 1) { f.u = Math.min(1, f.u + dt / .17); f.tx = hx + (hx - f.fx) * .35 * (1 - f.u); f.tz = hz; const e = smooth(0, 1, f.u); f.x = f.fx + (f.tx - f.fx) * e; f.z = f.fz + (f.tz - f.fz) * e; } const dx = f.x - this.pos[0], dz = f.z - this.pos[2]; c[K[i]] = (C * dx - N * dz) / s; c[K[i] + 2] = (N * dx + C * dz) / s; const l = Math.sin(Math.PI * f.u) * .045; c[K[i] + 1] += l; c[K[i] + 4] += l * 260; });
   }
+  /** coming down the pitch: `d` metres in `T` seconds, the back foot passing behind the front one, whatever the arms are doing meanwhile */
+  stride: { t: number; T: number; d: number; gone: number } | null = null;
+  /** metres still to go */ get toGo() { const S = this.stride; return S ? S.d - S.gone : 0; }
+  private walkOut(c: Float32Array, dt: number) {
+    const S = this.stride!, s = this.ch.body.s; S.t += dt; const u = clamp(S.t / S.T, 0, 1), at0 = S.d * smooth(0, 1, u), q = at0 - S.gone; S.gone = at0; this.pos[0] += Math.sin(this.yaw) * q; this.pos[2] += Math.cos(this.yaw) * q; const m = this.restMir ? -1 : 1;
+    const back = clamp(u / .56, 0, 1), front = clamp((u - .42) / .58, 0, 1), bl = Math.sin(Math.PI * back), fl = Math.sin(Math.PI * front), B = at(this.restMir ? 'fl' : 'fr'), F = at(this.restMir ? 'fr' : 'fl'); c[B + 2] += (S.d * smooth(0, 1, back) - at0) / s; c[B] += .15 * m * bl; c[B + 1] += .09 * bl; c[B + 4] += 24 * bl; c[F + 2] += (S.d * smooth(0, 1, front) - at0) / s; c[F + 1] += .08 * fl; c[F + 4] -= 8 * fl; c[at('pel') + 1] -= .035 * Math.sin(Math.PI * u); if (u >= 1) this.stride = null;
+  }
   distTo(x: number, z: number) { return Math.hypot(x - this.pos[0], z - this.pos[2]); }
   update(dt: number) {
     const P = this.play, p = this.pos; let mode: string; this.clock += dt;
@@ -81,7 +88,7 @@ export class Actor {
     if (a || mode === 'rest' || mode === 'ready') {
       const cl = a ? a.clip : mode === 'rest' ? (this.easy ? relaxClip : this.rest!) : readyClip, mir = a ? a.mir : this.restMir; cl.sample(a ? a.t : 0, buf); if (a?.kind === 'shot' && this.bat) { const t = (a.bt = batTime(trackOf(b, a.clip, mir), a.bt ?? a.t, a.t, dt)); if (t < a.t) { a.clip.sample(t, lag); for (const [k, n] of DRIVEN) for (let i = 0; i < n; i++) buf[k + i] = lag[k + i]; } }
       if (a?.ground) { const m = a.ground, g = inPlace(buf, a.t, m), q = (g - (a.gone ?? g)) * b.s * (mir && !m.axis ? -1 : 1), cs = Math.cos(this.yaw), sn = Math.sin(this.yaw); a.gone = g; if (m.axis) { p[0] += sn * q; p[2] += cs * q; } else { p[0] += cs * q; p[2] -= sn * q; } }
-      if (mir) mirror(buf); if (a?.steps) this.walkIn(a, buf, dt); a?.edit?.(buf, a.t); if (a?.ground) press(b, buf, a.t, a.ground);
+      if (mir) mirror(buf); if (a?.steps) this.walkIn(a, buf, dt); a?.edit?.(buf, a.t); if (this.stride) this.walkOut(buf, dt); if (a?.ground) press(b, buf, a.t, a.ground);
       if (!a) { const br = Math.sin(this.clock * 1.7); buf[at('sp')] += br * .8; buf[at('pel') + 1] += br * .003; if (this.bat && !this.easy && !this.still) { const k = Math.max(0, Math.sin(this.clock * 4.1)) ** 2 * smooth(.1, .5, Math.sin(this.clock * .9)); buf[at('bat') + 1] += k * .035; buf[at('pel') + 1] -= k * .008; buf[at('pel') + 2] += Math.sin(this.clock * .8) * .008; } }
       if (mode === 'rest' && this.bat && !this.easy && !this.still) this.shuffle(buf, dt); else this.planted = null;
       const T = this.taking; let on = false; if (this.reach && this.reachW > .001) { on = true; this.ch.yaw = this.yaw; this.ch.toLocal(T.at, this.reach); for (let k = 0; k < 3; k++) T.at[k] += this.miss[k] * this.reachW; const v = this.reachV, c0 = Math.cos(this.yaw), n0 = Math.sin(this.yaw), g = a?.ground; if (v) { T.palm[0] = -(c0 * v[0] - n0 * v[2]); T.palm[1] = -v[1]; T.palm[2] = -(n0 * v[0] + c0 * v[2]); } else { T.palm[0] = 0; T.palm[1] = 0; T.palm[2] = 1; }

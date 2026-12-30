@@ -1,6 +1,7 @@
 // Keyboard, mouse and touch, all mapped onto the same handful of match actions.
 import type { Game } from '../match/game';
-import type { Mode } from '../sim/shot';
+import { PLANS } from '../match/game';
+import { MENU, type Mode } from '../sim/shot';
 import * as THREE from 'three';
 
 const DIR: Record<string, [number, number]> = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -18,13 +19,14 @@ export class Input {
     if (c === 'KeyZ' || c === 'KeyX') { g.mood(c === 'KeyX' ? 1 : -1); return; }
     if (g.userBowls && !g.asking && WASD[c]) { this.held.add(c); this.push(); return; } if (g.userBowls && !g.asking && (c === 'KeyQ' || c === 'KeyE')) { const n = g.types.length; g.setType((g.typeIndex + (c === 'KeyE' ? 1 : n - 1)) % n); return; }
     if (g.userBats && !g.asking) switch (c) {
-      case 'KeyA': case 'KeyD': this.held.add(c); this.push(); return; case 'KeyW': g.strokeKey({ foot: 'front' }); return; case 'KeyS': g.strokeKey({ foot: 'back' }); return; case 'KeyQ': g.strokeKey({ special: true }); return; case 'KeyE': g.leaveKey(); return; case 'KeyF': g.strokeKey({ defend: true }); return;
-      case 'Digit1': case 'Numpad1': g.setMode('push'); return; case 'Digit2': case 'Numpad2': g.setMode('stroke'); return; case 'Digit3': case 'Numpad3': g.setMode('loft'); return; 
+      case 'KeyA': case 'KeyD': this.held.add(c); this.push(); return; case 'KeyW': g.strokeKey({ foot: 'front' }); return; case 'KeyS': g.strokeKey({ foot: 'back' }); return; case 'KeyQ': g.strokeKey({ special: true }); return; case 'KeyE': g.leaveKey(); return; case 'KeyF': g.strokeKey({ defend: true }); return; case 'KeyT': g.stepOut(); return;
+      case 'Digit1': case 'Numpad1': g.setMode('push'); return; case 'Digit2': case 'Numpad2': g.setMode('stroke'); return; case 'Digit3': case 'Numpad3': g.setMode('loft'); return;
+      default: { const n = /^(?:Digit|Numpad)([4-9]|0)$/.exec(c); if (n) { g.specialKey(MENU[(+n[1] + 6) % 10]); return; } }
     }
     switch (c) {
       case 'Space': if (g.userBowls) g.bowlKey(); else if (g.phase === 'dead' || g.phase === 'replay' || g.phase === 'review' || g.phase === 'done') g.skip(); else g.strokeKey(); break;
-      case 'KeyR': case 'Enter': if (g.asking) g.reviewKey(); else g.runKey(); break; case 'Backspace': g.backKey(); break; case 'KeyC': g.toggleCam(); break; case 'KeyF': g.cycleField(); break; case 'KeyG': void g.editField(); break; case 'KeyH': this.onGuide(); break;
-      default: if (/^(Digit|Numpad)[1-4]$/.test(c)) g.setType(+c.slice(-1) - 1);
+      case 'KeyR': case 'Enter': if (g.asking) g.reviewKey(); else g.runKey(); break; case 'Backspace': g.backKey(); break; case 'KeyC': g.toggleCam(); break; case 'KeyF': g.cycleField(); break; case 'KeyG': void g.editField(); break; case 'KeyV': g.setSide(); break; case 'KeyB': g.planTo((g.planN + 1) % PLANS.length); break; case 'KeyH': this.onGuide(); break;
+      default: if (/^(Digit|Numpad)[1-6]$/.test(c)) g.setType(+c.slice(-1) - 1);
     }
   }
   /** push, stroke, loft, and round again */

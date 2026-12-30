@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawnOnce, press } from '../core/press';
 /** Bat, stumps, ball. Built once and shared. */
 export const BALL_R = .036;
 /** measured from the grip origin, 4.5 cm below the top of the handle; overall length .945 m */
@@ -43,7 +44,7 @@ export function batGeometry() {
 }
 /** Pale English willow with straight grain, printed stickers and a few ball marks; bright rubber grip with a black collar. The layout follows a
  * modern player's bat; name and emblem are the game's own. */
-export function batMaterial(brand: string, color = '#58e01a') {
+function paintBat(brand: string) {
   const W = 1024, H = 1536, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')!, X = (u: number) => u * W, long = 1000 * (BAT_LEN - SHOULDER), mm = U.half * W / (HALF * 1000), my = H / long, black = '#101312', deep = '#0b4a24', mid = '#118a3c', lime = '#4fc926', silver = '#cfd6d8', rnd = Math.random;
   x.fillStyle = '#e8d2aa'; x.fillRect(0, 0, W, H); for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(${rnd() < .5 ? '252,238,208' : '190,146,92'},${.02 + rnd() * .05})`; x.fillRect(rnd() * W, 0, 1 + rnd() * 9, H); }
   for (const o of [U.face, U.back]) for (let i = -4; i <= 4; i++) { const g = X(o) + (i * 12.6 + rnd() * 3 - 1.5) * mm; for (const [lw, al] of [[7, .08], [2.2, .28]]) { x.strokeStyle = `rgba(156,108,60,${al})`; x.lineWidth = lw; x.beginPath(); x.moveTo(g, 0); x.bezierCurveTo(g + 4, H * .33, g - 4, H * .66, g + 3, H); x.stroke(); } }
@@ -69,7 +70,10 @@ export function batMaterial(brand: string, color = '#58e01a') {
   // cherry marks and seam nicks round the middle, a slightly scuffed toe
   const f = X(U.face); for (let i = 0; i < 18; i++) { const px = f + (rnd() + rnd() - 1) * 40 * mm, py = (455 + (rnd() + rnd() - 1) * 100) * my, R = (9 + rnd() * 6) * mm, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, `rgba(150,52,38,${.06 + rnd() * .11})`); g.addColorStop(.7, 'rgba(150,60,40,.04)'); g.addColorStop(1, 'rgba(150,60,40,0)'); x.fillStyle = g; x.fillRect(px - R, py - R, R * 2, R * 2); }
   const g = x.createLinearGradient(0, H * .96, 0, H); g.addColorStop(0, 'rgba(110,84,52,0)'); g.addColorStop(1, 'rgba(100,76,46,.45)'); x.fillStyle = g; x.fillRect(0, H * .96, W, H * .04);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const tint = new THREE.Color(color), m = new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
+  return c;
+}
+export function batMaterial(brand: string, color = '#58e01a') {
+  const t = press(drawnOnce(paintBat(brand))); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const tint = new THREE.Color(color), m = new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uGrip = { value: tint }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM; varying float vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM;');
     // grip: soft moulded panels in bright rubber, black tape where it meets the blade

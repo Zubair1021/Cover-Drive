@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { drawnOnce, press } from '../core/press';
 export const ROPE = 66, STUMP_Z = 10.06, POP_Z = STUMP_Z - 1.22, PITCH_W = 1.525;
 const url = (f: string) => `${import.meta.env.BASE_URL}assets/tex/${f}`;
-export async function tex(f: string, srgb: boolean, aniso: number, repeat = true) { const t = await new THREE.TextureLoader().loadAsync(url(f)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; }
+/** pictures whose colours are really other data stay exactly as they are */
+const EXACT = /^(pitch|grass_n)\.webp$/;
+export async function tex(f: string, srgb: boolean, aniso: number, repeat = true) { const t = await new THREE.TextureLoader().loadAsync(url(f)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return EXACT.test(f) ? t : press(t); }
 
 /** Venue state shared by the ground, stands and crowd shaders. */
-export const VENUE = { uNightK: { value: 1 }, uLed: { value: null as THREE.Texture | null }, uLedT: { value: 0 }, uLedI: { value: 0 }, /** colour the boards throw on the grass during a show, and how much of it */ uShow: { value: new THREE.Vector4() } };
+export const VENUE = { uNightK: { value: 1 }, uLed: { value: null as THREE.Texture | null }, uLedT: { value: 0 }, uLedI: { value: 0 }, /** colour the boards throw on the grass during a show, and how much of it */ uShow: { value: new THREE.Vector4() }, /** how the ground is mown (0 lanes, 1 diamonds, 2 rings), then the tint of its grass */ uMow: { value: new THREE.Vector4(0, 1, 1, 1) }, /** tint of the pitch, and the live grass in it */ uSoil: { value: new THREE.Vector4(1, 1, 1, 1) } };
 
 /** One small tiling noise map (R, G broad fbm; B fine fbm; A grit) replaces dozens of hash calls per pixel and mips cleanly at distance. */
 let noise: THREE.DataTexture | null = null;
@@ -15,14 +18,24 @@ export function noiseTex() {
   noise = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.magFilter = THREE.LinearFilter; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.anisotropy = 2; noise.needsUpdate = true; return noise;
 }
 
+/** turf materials are built for one mowing pattern: nothing is decided per pixel */
+const turfs = new Set<THREE.Material>(); let mown = 0;
+const turf = <T extends THREE.Material>(m: T) => { m.defines = { ...m.defines, MOW: mown }; turfs.add(m); m.addEventListener('dispose', () => turfs.delete(m)); return m; };
+export function setMow(v: readonly [number, number, number, number]) { VENUE.uMow.value.fromArray(v); if (mown === v[0]) return; mown = v[0]; for (const m of turfs) { m.defines!.MOW = mown; m.needsUpdate = true; } }
 export const FIELD_GLSL = `
-uniform sampler2D uNz;
+uniform sampler2D uNz; uniform vec4 uMow;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float band(float x, float w){ return smoothstep(-.045, .045, sin(x * 3.14159 / w)); }
 /* mown lengthways, crossways and in rings by the rope. A stripe is light where the blades lie away from the viewer, so what shows depends on where you stand. */
-float stripes(vec2 p, vec2 v, float wob){ float a = band(p.x + wob, 4.4) * 2. - 1., b = band(p.y + wob + 2.2, 5.5) * 2. - 1.; vec2 k = v / (abs(v) + .22) * 1.22; float s = -a * k.y * .92 - b * k.x * .55; float r = length(p); float ring = (band(r - 58. + wob, 2.7) * 2. - 1.) * .75 * sign(dot(p, v) + 1e-4); return mix(s, ring, smoothstep(57.8, 58., r)); }
+float stripes(vec2 p, vec2 v, float wob){ float a = band(p.x + wob, 4.4) * 2. - 1., b = band(p.y + wob + 2.2, 5.5) * 2. - 1.; vec2 k = v / (abs(v) + .22) * 1.22; float s = -a * k.y * .92 - b * k.x * .55; float r = length(p); 
+#if MOW == 2
+ vec2 o = p / max(r, .01); s = (band(r + wob, 5.6) * 2. - 1.) * clamp(dot(o, v) * 2.2, -1., 1.) * .95;
+#elif MOW == 1
+ vec2 q = vec2(p.x + p.y, p.y - p.x) * .70711, u = vec2(v.x + v.y, v.y - v.x) * .70711; vec2 e = u / (abs(u) + .22) * 1.22; s = -(band(q.x + wob, 6.4) * 2. - 1.) * e.y * .74 - (band(q.y + wob, 6.4) * 2. - 1.) * e.x * .74;
+#endif
+ float ring = (band(r - 58. + wob, 2.7) * 2. - 1.) * .75 * sign(dot(p, v) + 1e-4); return mix(s, ring, smoothstep(57.8, 58., r)); }
 vec3 grassTint(vec2 p, vec2 v, vec4 nb, vec4 nm){ float s = clamp(stripes(p, v, (nm.b - .5) * .22), -1., 1.); vec3 c = mix(vec3(.036, .080, .015), vec3(.080, .142, .030), .5 + .5 * s);
-  c *= .74 + .52 * nb.r; c = mix(c, c * vec3(1.34, 1.10, .78), smoothstep(.50, .82, nb.g) * .75); /* drier, yellower patches */ c = mix(c, vec3(.128, .124, .040), smoothstep(.60, .92, nm.r) * .26); return c * (.86 + .28 * nm.g); }
+  c *= .74 + .52 * nb.r; c = mix(c, c * vec3(1.34, 1.10, .78), smoothstep(.50, .82, nb.g) * .75); /* drier, yellower patches */ c = mix(c, vec3(.128, .124, .040), smoothstep(.60, .92, nm.r) * .26); return c * uMow.yzw * (.86 + .28 * nm.g); }
 `;
 /** The ground fills most of every frame, so it skips the GGX lobes and environment reflection: Lambert for turf plus a cheap broad sheen where `specularF90` asks for it. */
 const TURF_LIGHT = `#include <lights_physical_pars_fragment>
@@ -33,16 +46,23 @@ void RE_IndirectDiffuse_Turf(const in vec3 irr, const in vec3 p, const in vec3 N
 #undef RE_IndirectSpecular
 #define RE_Direct RE_Direct_Turf
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Turf`;
+/** our own names in whitewash and colour: one small picture for the whole ground */
+const groundArt = () => { const t = drawnOnce(paintArt()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+function paintArt() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d')!; x.textAlign = 'center'; x.textBaseline = 'middle'; const line = (t: string, cx: number, y: number, w: number, px: number, col: string) => { x.font = `850 ${px}px "Archivo Variable", Arial`; const k = Math.min(1.6, w / x.measureText(t).width); x.save(); x.translate(cx, y); x.scale(k, 1); x.fillStyle = col; x.fillText(t, 0, 0); x.restore(); };
+  line('COVER', 256, 74, 440, 118, '#f4f6f2'); line('DRIVE', 256, 180, 440, 118, '#ffc62e'); x.fillStyle = '#f4f6f2'; x.beginPath(); x.roundRect(536, 14, 464, 228, 26); x.fill(); x.fillStyle = '#c8202c'; x.beginPath(); x.roundRect(548, 26, 440, 204, 18); x.fill(); line('KESTREL', 768, 92, 390, 92, '#ffffff'); line('BATS', 768, 178, 250, 84, '#ffffff');
+  return c;
+}
 /** Outfield, square, pitch and every painted line in one draw call. */
 export async function buildField(aniso: number) {
   const [g, gn, p, pn] = await Promise.all([tex('grass.webp', true, aniso), tex('grass_n.webp', false, 2), tex('pitch.webp', false, aniso), tex('pitch_n.webp', false, 2)]);
   const geo = new THREE.CircleGeometry(78, 72); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.MeshStandardMaterial({ map: g, roughness: .9, envMapIntensity: .6 });
-  const u = { uGn: { value: gn }, uP: { value: p }, uPn: { value: pn }, uNz: { value: noiseTex() }, uWear: { value: .35 }, uWet: { value: 0 }, uLed: VENUE.uLed, uLedT: VENUE.uLedT, uLedI: VENUE.uLedI, uShow: VENUE.uShow }; m.userData.u = u;
+  const m = turf(new THREE.MeshStandardMaterial({ map: g, roughness: .9, envMapIntensity: .6 }));
+  const u = { uGn: { value: gn }, uP: { value: p }, uPn: { value: pn }, uNz: { value: noiseTex() }, uWear: { value: .35 }, uWet: { value: 0 }, uLed: VENUE.uLed, uLedT: VENUE.uLedT, uLedI: VENUE.uLedI, uShow: VENUE.uShow, uMow: VENUE.uMow, uSoil: VENUE.uSoil, uArt: { value: groundArt() } }; m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uGn, uP, uPn, uLed; uniform float uWear, uWet, uLedT, uLedI; uniform vec4 uShow; float gR, gPitch, gSpec; vec3 gN; ${FIELD_GLSL}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uGn, uP, uPn, uLed, uArt; uniform float uWear, uWet, uLedT, uLedI; uniform vec4 uShow, uSoil; float gR, gPitch, gSpec; vec3 gN; ${FIELD_GLSL}
       float cov(float d, float f){ return clamp(.5 - d / max(f, 1e-4), 0., 1.); }
       float box(vec2 p, vec2 b){ vec2 q = abs(p) - b; return max(q.x, q.y); }
       /* wide shrinkage cracks: distance to the nearest cell border */
@@ -58,12 +78,14 @@ export async function buildField(aniso: number) {
         float strip = 0.; for (int i = -2; i <= 2; i++) { if (i == 0) continue; float x = P.x - float(i) * 4.4; float st = 1. - smoothstep(-.07, .07, box(vec2(x, P.y), vec2(1.45, 10.8)) + (nf.b - .5) * .30); float k = h21(vec2(float(i), 3.)); strip = max(strip, st * (.34 + .42 * k)); }
         vec4 ps = vec4(.5, 0., .5, 1.); if (abs(P.x) < 11.2 && abs(P.y) < 12.) ps = textureGrad(uP, P * .55, dX * .55, dY * .55); vec3 grit = vec3(ps.r * 2.);
         gr = mix(gr, vec3(.205, .165, .088) * (.55 + .5 * nf.r + .3 * nf.b) * grit.r, strip * (.55 + .45 * smoothstep(.3, .7, nf.g)));
+        // names painted on the turf either side of the run-ups, drawn out lengthways so that they stand up from the far end
+        float ay = abs(P.y); if (ay > 18.2 && ay < 34.2 && abs(P.x) > 4.6 && abs(P.x) < 16.4) { vec2 q = vec2(P.y < 0. ? P.x : -P.x, ay); vec2 t = vec2((abs(q.x) - 4.6) / 11.8, (ay - 18.2) / 16.); if (q.x < 0.) t.x = 1. - t.x; vec2 a = vec2(t.x * .5 + (q.x < 0. ? 0. : .5), t.y); vec4 art = textureGrad(uArt, a, dX * vec2(.0424, .0625), dY * vec2(.0424, .0625)); gr = mix(gr, art.rgb * (.62 + .30 * nf.b + .22 * det.g), art.a * (.80 - .30 * smoothstep(.45, .9, nf.g))); }
         // match pitch
         float az = abs(P.y); vec2 E = vec2(P.x * sign(P.y), az); float pd = box(P, vec2(1.525, 11.5)) + (nf.b - .5) * .05 + (ng.b - .5) * .035; gPitch = cov(pd, max(fw, .022)); vec3 c = gr; float w = 0., fresh = 0., rel = 0.;
         if (gPitch > .001 || abs(E.x) < 1.9 && az < 11.4) {
           vec4 pl = vec4(.5, 0., .5, 1.); if (fw < .05) pl = textureGrad(uP, P.yx * .21 + .4, dX.yx * .21, dY.yx * .21); float roll = texture2D(uNz, vec2(P.x * .9, P.y * .035)).b, wear = .55 + uWear * 1.2;
-          vec3 soil = mix(vec3(.226, .176, .100), vec3(.392, .326, .205), clamp(.12 + .80 * nm.r * .5 + .55 * nf.r + (roll - .5) * .55, 0., 1.)); soil *= mix(1., grit.r, .75) * (.93 + .14 * ng.b);
-          soil = mix(soil, vec3(.180, .176, .062), smoothstep(.50, .80, nf.g * .7 + nm.g * .4) * .34 * (1. - .6 * smoothstep(7., 9., az))); // live grass left in the surface
+          vec3 soil = mix(vec3(.226, .176, .100), vec3(.392, .326, .205), clamp(.12 + .80 * nm.r * .5 + .55 * nf.r + (roll - .5) * .55, 0., 1.)); soil *= mix(1., grit.r, .75) * (.93 + .14 * ng.b) * uSoil.rgb;
+          soil = mix(soil, vec3(.180, .176, .062), min(.8, smoothstep(.50 - .12 * max(0., uSoil.w - 1.), .80, nf.g * .7 + nm.g * .4) * .34 * uSoil.w) * (1. - .6 * smoothstep(7., 9., az))); // live grass left in the surface
           // fine photographed cracks plus wide shrinkage cracks, widest on a good length
           float dry = smoothstep(.30, .62, nm.g * .6 + nf.r * .4), cr = fw < .07 ? crack(P * vec2(3.1, 2.5) + (nf.rg - .5) * .9) : 1., cw = .006 + .018 * dry, ca = max(fw * 3.0, .010); float big = clamp(1. - (cr - cw) / ca, 0., 1.) * min(1., cw * 2.4 / ca + .12) * smoothstep(.25, .75, dry); float fine = ps.g * (.35 + .65 * dry) + pl.g * .35; soil *= 1. - .60 * big; soil *= 1. - .62 * clamp(fine, 0., 1.);
           // wear: guard marks and drag at the popping crease, landing holes, follow-through scars off the straight, ball marks on a length
@@ -91,13 +113,13 @@ export async function buildField(aniso: number) {
 
 /** Short grass blades, GPU-instanced and wrapped around the camera so a small buffer covers the whole ground. */
 export class Grass {
-  mesh: THREE.InstancedMesh; private u = { uC: { value: new THREE.Vector2() }, uT: { value: 0 }, uR: { value: 9 }, uNz: { value: noiseTex() } }; private d = new THREE.Vector3();
+  mesh: THREE.InstancedMesh; private u = { uC: { value: new THREE.Vector2() }, uT: { value: 0 }, uR: { value: 9 }, uNz: { value: noiseTex() }, uMow: VENUE.uMow }; private d = new THREE.Vector3();
   constructor(count: number, radius = 8.5) {
     this.u.uR.value = radius; const g = new THREE.BufferGeometry(), v: number[] = [], id: number[] = [], side: number[] = [];
     for (let b = 0; b < 6; b++) { const a = b * 2.4 + .3, rr = .012 + .020 * ((b * .618) % 1), x = Math.cos(a) * rr, z = Math.sin(a) * rr, h = .017 + ((b * 5) % 6) * .0026, c = Math.cos(a * 1.7), s = Math.sin(a * 1.7), w = .0017, l = .007 + (b % 3) * .003, o = v.length / 3; v.push(x, 0, z, x, 0, z, x + s * l, h, z - c * l); side.push(-c * w, -s * w, c * w, s * w, 0, 0); id.push(o, o + 1, o + 2); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(side, 2)); g.setIndex(id); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     const off = new Float32Array(count * 3); for (let i = 0; i < count; i++) { off[i * 3] = Math.random(); off[i * 3 + 1] = Math.random(); off[i * 3 + 2] = Math.random(); } g.setAttribute('aO', new THREE.InstancedBufferAttribute(off, 3));
-    const m = new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide, envMapIntensity: .5 });
+    const m = turf(new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide, envMapIntensity: .5 }));
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
       // blades widen with distance so a sparse buffer still reads as closed turf, and lie along the mowing direction
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aO; attribute vec2 aS; uniform vec2 uC; uniform float uT, uR; varying vec2 vP; varying float vH, vV;').replace('#include <begin_vertex>', `vec2 cell = uC + (fract(aO.xy - uC / (2. * uR)) - .5) * 2. * uR; float cd = distance(cell, cameraPosition.xz); float ro = aO.z * 6.283; mat2 rm = mat2(cos(ro), -sin(ro), sin(ro), cos(ro)); vec3 transformed = position; transformed.xz = rm * (transformed.xz + aS * (.8 + cd * .16));

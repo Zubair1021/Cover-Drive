@@ -30,12 +30,17 @@ export function setEleven(t: Team, names?: string[]) { const p = (names ?? []).m
 export const teamById = (id: string) => TEAMS.find((t) => t.id === id)!;
 /** who can bowl, best first, except that somebody quick takes the new ball */
 export function bowlersOf(t: Team) { const l = t.players.map((_, i) => i).filter((i) => t.players[i].bowl >= .5).sort((a, b) => t.players[b].bowl - t.players[a].bowl).slice(0, 6), q = l.findIndex((i) => t.players[i].style === 'fast'); if (q > 0) l.unshift(...l.splice(q, 1)); return l; }
-export interface VenueInfo { id: string; name: string; seats: [string, string]; pitch: string; note: string; surface: Surface }
+export interface VenueInfo { id: string; name: string; seats: [string, string]; pitch: string; note: string; /** mowing pattern and tint of the grass */ mow: [number, number, number, number]; surface: Surface }
+/** what the groundsman can prepare instead of the usual strip */ export type PitchKind = 'True' | 'Dry' | 'Green';
 export const VENUES: VenueInfo[] = [
-  { id: 'harbour', name: 'Harbour Oval', seats: ['#1f4fae', '#e9edf2'], pitch: 'True', note: 'Even bounce, good for strokeplay', surface: { bounce: .60, grip: .38, seam: 0 } },
-  { id: 'crescent', name: 'Crescent Park', seats: ['#0f6a43', '#dfe5dc'], pitch: 'Dry', note: 'Grips and turns for the spinners', surface: { bounce: .55, grip: .48, seam: 0 } },
-  { id: 'foundry', name: 'The Foundry', seats: ['#9b1c2c', '#3b4048'], pitch: 'Green', note: 'Quick, with extra bounce for seamers', surface: { bounce: .67, grip: .34, seam: .5 } },
+  { id: 'harbour', name: 'Harbour Oval', seats: ['#1f4fae', '#e9edf2'], pitch: 'True', note: 'Even bounce, good for strokeplay', mow: [0, 1, 1, 1], surface: { bounce: .60, grip: .38, seam: 0 } },
+  { id: 'crescent', name: 'Crescent Park', seats: ['#0f6a43', '#dfe5dc'], pitch: 'Dry', note: 'Grips and turns for the spinners', mow: [2, 1.16, 1.02, .90], surface: { bounce: .55, grip: .48, seam: 0 } },
+  { id: 'foundry', name: 'The Foundry', seats: ['#9b1c2c', '#3b4048'], pitch: 'Green', note: 'Quick, with extra bounce for seamers', mow: [1, .88, 1.05, .92], surface: { bounce: .67, grip: .34, seam: .5 } },
 ];
+/** colour of the soil, and how much live grass is left in it */
+export const SOIL: Record<string, [number, number, number, number]> = { True: [1, 1, 1, 1], Dry: [1.10, .95, .78, .15], Green: [.88, .92, .77, 1.8] };
+/** a ground, with its own pitch or the one that was asked for */
+export function venueOf(id: string, pitch?: string): VenueInfo { const v = VENUES.find((x) => x.id === id) ?? VENUES[0], p = VENUES.find((x) => x.pitch === pitch); return p && p !== v ? { ...v, pitch: p.pitch, note: p.note, surface: p.surface } : v; }
 /** field settings: [bearing from the batter in degrees (0 = back past the bowler, + = off side), distance] for a right-hander. keeper and bowler are separate */
 export type FieldSet = [number, number, string][];
 export const FIELDS: Record<'attack' | 'balanced' | 'defend' | 'spin', FieldSet> = {

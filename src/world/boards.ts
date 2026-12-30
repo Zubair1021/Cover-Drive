@@ -1,6 +1,7 @@
 // The LED boards round the boundary and the ribbon between the tiers: adverts while play goes on, then FOUR, SIX or WICKET
 // sweeping round the ground from the place where it happened.
 import * as THREE from 'three';
+import { drawnOnce } from '../core/press';
 import { VENUE } from './field';
 
 export interface Ad { text: string; bg: string; fg: string }
@@ -67,7 +68,8 @@ export class Boards {
   }
   dispose() { this.ads.dispose(); this.msg.dispose(); this.material.dispose(); if (VENUE.uLed.value === this.ads) VENUE.uLed.value = null; VENUE.uShow.value.w = 0; }
 }
-function adTexture(ads: Ad[]) {
+function adTexture(ads: Ad[]) { const t = drawnOnce(paintAds(ads)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+function paintAds(ads: Ad[]) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const x = c.getContext('2d')!, w = 2048 / ads.length; ads.forEach((a, i) => { x.fillStyle = a.bg; x.fillRect(i * w, 0, w, 64); x.fillStyle = a.fg; x.globalAlpha = .18; x.beginPath(); x.moveTo(i * w, 64); x.lineTo(i * w + 60, 0); x.lineTo(i * w + 90, 0); x.lineTo(i * w + 30, 64); x.fill(); x.globalAlpha = 1; x.font = '800 40px "Archivo Variable", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(a.text, i * w + w / 2, 34, w - 40); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  return c;
 }

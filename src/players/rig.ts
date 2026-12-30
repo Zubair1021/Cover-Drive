@@ -452,6 +452,6 @@ function limb(a: number, l: number, from: V3, to: V3, pole: V3, u: V3, d: V3) {
 function twist(S: SideRest, q: Q[], O: number) { qconj(Q0, q[O + Sd.Fore]); qmul(Q0, Q0, q[O + Sd.Hand]); qtwist(Q1, Q0, S.tw); if (Q1[3] < 0) { Q1[0] *= -1; Q1[1] *= -1; Q1[2] *= -1; Q1[3] *= -1; } qslerp(Q2, ID, Q1, .30); qslerp(Q3, ID, Q1, .72); qmul(q[O + Sd.Twist], q[O + Sd.Fore], Q3); qmul(q[O + Sd.Fore], q[O + Sd.Fore], Q2); }
 /** curl of the hand: 0 open, 1 fist; from 1 to 2 the first finger straightens again and points */
 export function fingers(S: SideRest, q: Q[], O: number, g: number) {
-  const hq = q[O + Sd.Hand]; for (let f = 0; f < 2; f++) { const b0 = O + (f ? Sd.Mid1 : Sd.Index1); let a = 0; for (let k = 0; k < 3; k++) { a += (g <= 1 ? g : f ? 1 : 2 - g) * (k === 0 ? 62 : k === 1 ? 82 : 48) * DEG * (f ? 1 : .94); qaxis(Q0, S.curl[0], S.curl[1], S.curl[2], a); qmul(q[b0 + k], hq, Q0); } }
+  const hq = q[O + Sd.Hand]; for (let f = 0; f < 2; f++) { const b0 = O + (f ? Sd.Mid1 : Sd.Index1); let a = 0; for (let k = 0; k < 3; k++) { a += (g <= 1 ? g : f ? 1 + (g - 1) * .34 /* the little finger lags behind its neighbours: a pointing hand shuts tighter */ : 2 - g) * (k === 0 ? 62 : k === 1 ? 82 : 48) * DEG * (f ? 1 : .94); qaxis(Q0, S.curl[0], S.curl[1], S.curl[2], a); qmul(q[b0 + k], hq, Q0); } }
   let a = 0; for (let k = 0; k < 3; k++) { a += Math.min(g, 1) * [16, 30, 38][k] * DEG; qaxis(Q0, S.thumbAxis[0], S.thumbAxis[1], S.thumbAxis[2], a); qmul(q[O + Sd.Thumb1 + k], hq, Q0); }
 }

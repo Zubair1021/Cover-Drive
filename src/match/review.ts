@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BallState, H, HARD, step, Surface, copyBall } from '../sim/ball';
 import { STUMP_Z } from '../world/field';
 import type { Rng, V3 } from '../core/math';
+import type { Actor } from './actor';
 
 const W = .1143, TOP = .711, R = .036;
 export type Tone = 'red' | 'amber' | 'green';
@@ -24,6 +25,23 @@ export function impression(v: Seen, blur: number, r: Rng): boolean { const s: Se
 /** the decision after the pictures: umpire's call leaves it as it was */
 export const verdict = (t: { out: boolean; close: boolean }, onField: boolean) => (t.close ? onField : t.out);
 
+/** what went upstairs, and what truly happened */
+export interface Doubt {
+  how: 'lbw' | 'caught' | 'run out' | 'stumped'; out: boolean; close: boolean; by: Actor | null; striker: boolean; /** the umpires asked for it themselves */ tv: boolean; /** there was bat in it */ bat: boolean;
+  /** recorder time the ball met or passed the bat */ at: number; /** and the pad */ pad?: number; /** metres short of the line, negative when home */ short: number; runner: number; end: number;
+}
+export type Stage = 'foot' | 'edge' | 'heat' | 'track' | 'line';
+/** the order the third umpire works in: anything that settles it ends it */
+export const stagesOf = (d: { how: Doubt['how']; bat: boolean }): Stage[] => (d.how === 'lbw' ? (d.bat ? ['foot', 'edge'] : ['foot', 'edge', 'track']) : d.how === 'caught' ? ['foot', 'edge', 'heat'] : ['line']);
+/** the panel, line by line, in the same order */
+export function linesOf(d: Doubt, foot: number, track: Call[]): Call[] {
+  const cm = (v: number) => (v < 1 ? `${Math.max(1, Math.round(v * 100))} cm` : `${v.toFixed(1)} m`); return stagesOf(d).flatMap((s): Call[] => { switch (s) {
+    case 'foot': return [{ label: 'Front foot', text: `Legal, ${cm(foot)}`, tone: 'red' }];
+    case 'edge': return [{ label: 'Sound', text: d.bat ? 'Bat on ball' : 'No bat', tone: d.bat === (d.how === 'caught') ? 'red' : 'green' }];
+    case 'heat': return [{ label: 'Heat', text: d.bat ? 'Mark on the edge' : 'Nothing', tone: d.bat ? 'red' : 'green' }];
+    case 'line': return [{ label: d.how === 'stumped' ? 'Back foot' : 'Crease', text: d.short > 0 ? `Short, ${cm(d.short)}` : `Home, ${cm(-d.short)}`, tone: d.short > 0 ? 'red' : 'green' }];
+    case 'track': return track; } });
+}
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** ball track, stump-to-stump strip and markers; built for one review and thrown away */
 export class Tracker {
