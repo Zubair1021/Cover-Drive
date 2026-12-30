@@ -71,6 +71,8 @@ export class Actor {
       } else { this.speed = Math.max(0, this.speed - 16 * dt); const l = Math.hypot(this.vel[0], this.vel[2]) || 1; p[0] += this.vel[0] / l * this.speed * dt; p[2] += this.vel[2] / l * this.speed * dt; }
       const old = this.yaw; this.yaw = wrapPi(this.yaw + clamp(wrapPi(this.yawT - this.yaw) * Math.min(1, this.turn * dt), -11 * dt, 11 * dt)); this.smoothYaw = damp(this.smoothYaw, dt > 0 ? wrapPi(this.yaw - old) / dt : 0, 8, dt);
     }
+    // a thrower finishes turning to the target while the arm goes back
+    if (this.play?.kind === 'throw' && this.play.t < -.02) this.yaw = wrapPi(this.yaw + clamp(wrapPi(this.yawT - this.yaw) * Math.min(1, 14 * dt), -9 * dt, 9 * dt));
     // --- base pose
     const c = this.cur, b = this.ch.body, look = this.look && this.lookW > 0 ? this.look : null; this.lw = damp(this.lw, look ? this.lookW : 0, 7, dt); if (look) { this.ch.yaw = this.yaw; this.ch.toLocal(tmpL, look); }
     const a = this.play; if (a) mode = 'a:' + a.kind; else if (this.speed > .35) mode = this.speed < 2.5 ? 'walk' : this.speed < 4.7 ? 'jog' : 'run'; else mode = this.rest ? 'rest' : this.ready > .5 ? 'ready' : 'idle';

@@ -201,7 +201,7 @@ function footTarget(b: Body, c: Float32Array, si: number, out: V3) { const k = (
 const gp = v3(), gh = v3(), gn = v3(), gt = v3(), gu = v3(), gl = v3(), gx = v3(), gpole = v3(), gax = v3(), keep = [q4(), q4(), q4(), q4(), q4()], shp = v3();
 /** Where the handle runs through a closed fist, in hand space: `out` along the knuckles direction and `deep` in front of the palm (m), crossing
  * the palm at `slant` (sine) so that the blade leaves on the thumb side. The batting glove mesh in tools/gear.mjs is modelled on the same numbers. */
-export const GRIP = { out: .086, deep: .034, slant: .66, top: .018, bottom: .108, /** tangent of the V line's turn from the spine towards the outside edge */ vee: .75 };
+export const GRIP = { out: .086, deep: .034, slant: .66, top: .018, bottom: .124, /** tangent of the V line's turn from the spine towards the outside edge */ vee: .75 };
 /** hand frame (hd along the hand, pn out of the palm) that holds the bat like a cricketer: thumbs towards the blade, both V's between
  * thumb and forefinger in one line down the back of the bat, a little towards the outside edge */
 function gripFrame(bat: HeldBat, si: number) {
@@ -287,8 +287,10 @@ const prevQ = q4();
 /** arms are only so long: bring the bat to the hands when a pose holds it out of reach */
 /** a fully bent elbow keeps the fist this far from the shoulder: cosine of the angle left in the elbow */
 const FOLD = Math.cos(32 * DEG);
+/** the shoulder comes along with a stretched arm: this much further than the arm itself */
+const REACH = 1.10;
 function reachBat(b: Body, o: Pose) {
-  for (let pass = 0; pass < 2; pass++) for (let si = 0; si < 2; si++) { if (o.bat.at[si] < .5) continue; const S = b.side[si], O = si ? Bn.R : Bn.L; gripFrame(o.bat, si); gripTo(tgt, hd, pn); fk1(b, o, O); sub(T1, b.J[O + Sd.Arm], b.J[O]); qrot(T1, o.q[Bn.Spine2], T1); addS(T1, o.p[O], T1, 1); sub(T1, T1, tgt); const D = Math.hypot(T1[0], T1[1], T1[2]), m = (S.la + S.lb) * 1.02, n = Math.sqrt(S.la * S.la + S.lb * S.lb - 2 * S.la * S.lb * FOLD); if (D > m) addS(o.bat.p, o.bat.p, T1, (D - m) / D); else if (D < n && D > 1e-3) addS(o.bat.p, o.bat.p, T1, (D - n) / D); }
+  for (let pass = 0; pass < 2; pass++) for (let si = 0; si < 2; si++) { if (o.bat.at[si] < .5) continue; const S = b.side[si], O = si ? Bn.R : Bn.L; gripFrame(o.bat, si); gripTo(tgt, hd, pn); fk1(b, o, O); sub(T1, b.J[O + Sd.Arm], b.J[O]); qrot(T1, o.q[Bn.Spine2], T1); addS(T1, o.p[O], T1, 1); sub(T1, T1, tgt); const D = Math.hypot(T1[0], T1[1], T1[2]), m = (S.la + S.lb) * REACH, n = Math.sqrt(S.la * S.la + S.lb * S.lb - 2 * S.la * S.lb * FOLD); if (D > m) addS(o.bat.p, o.bat.p, T1, (D - m) / D); else if (D < n && D > 1e-3) addS(o.bat.p, o.bat.p, T1, (D - n) / D); }
 }
 /** Keep the bat out of the batter: the blade is pushed away from trunk, helmet, thighs and pads by as much as it would sink in. */
 function clearBat(b: Body, o: Pose) {

@@ -2,7 +2,11 @@
 // kept: a browser sends a random number it made up itself, and that number only goes into a HyperLogLog, which can count but not list.
 const ZONE = 'Asia/Karachi', KEEP = 60 * 60 * 24 * 120;
 export const DAYS = 14;
-export const connection = (env = process.env) => { const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN; return url && token ? { url, token } : null; };
+/** the dashboard may put a prefix of its own in front of these names, such as STORAGE_KV_REST_API_URL */
+export function connection(env = process.env) {
+  for (const [u, t] of [['KV_REST_API_URL', 'KV_REST_API_TOKEN'], ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']]) for (const k of Object.keys(env)) if (k.endsWith(u) && env[k] && env[k.slice(0, -u.length) + t]) return { url: env[k], token: env[k.slice(0, -u.length) + t] };
+  return null;
+}
 /** the calendar day in Pakistan, `back` days ago */
 export const day = (back = 0, now = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now - back * 864e5);
 async function run(db, commands) {

@@ -290,28 +290,33 @@ export class Game {
     // close to the wicket there is time for one thing only: throw the stumps down
     if (R.going && (near < 5 || near < 17 && this.rng.chance(.62))) { this.shy(a, e); return; }
     if (!g) { this.endPlay(.5); return; } if (!R.going && near < 14 && !this.userBats && this.rng.chance(.4)) { this.endPlay(.7); return; }
-    a.face(0, e * STUMP_Z); const late = g.distTo(0, e * (STUMP_Z + .35)) / 6.6 - near / clamp(13 + near * .55, 15, 31) - .45, wait = clamp(Math.max(Math.abs(wrapPi(a.yawT - a.yaw)) / 11, late), 0, R.going ? .7 : 1.3); this.after(wait, () => { if (!this.live || this.holder !== a || this.outHow) return; a.inLeft = false; a.act('throw', FIELD.throw, { mir: this.lefty(a), root: [0, 0, .44], rate: 1.15, cue: [[0, () => this.throwTo(a, g, e)]] }, .14); });
+    const late = g.distTo(0, e * (STUMP_Z + .35)) / 6.6 - near / clamp(13 + near * .55, 15, 31) - .45; this.windUp(a, e, clamp(Math.max(this.squareUp(a, e), late), 0, R.going ? .7 : 1.3), 1.15, () => this.throwTo(a, g, e));
+  }
+  /** the thrower turns to the stumps he is aiming at and keeps his eyes on the man there; returns how long the turn takes, the last bit of it goes into the wind-up */
+  private squareUp(a: Actor, e: number) { a.face(0, e * STUMP_Z); a.look = [0, 1.15, e * STUMP_Z]; a.lookW = 1; const d = Math.abs(wrapPi(a.yawT - a.yaw)), k = 11 / 9; return Math.max(0, d - k) / 11 + Math.max(0, Math.log(Math.min(d, k) / .45)) / 9; }
+  private windUp(a: Actor, e: number, wait: number, rate: number, release: () => void, more = 14) {
+    this.after(wait, () => { if (!this.live || this.holder !== a || this.outHow) return; if (this.squareUp(a, e) > .05 && more > 0) { this.windUp(a, e, .04, rate, release, more - 1); return; } a.inLeft = false; a.act('throw', FIELD.throw, { mir: this.lefty(a), root: [0, 0, .44], rate, cue: [[0, release]] }, .15); });
   }
   /** a throw has got past everybody */ private over = false;
   /** turn, a step, and a firm throw at chest height to the man at the stumps */
   private returnTo(a: Actor, g: Actor, e: number, pause: number) {
-    a.face(0, e * STUMP_Z); const near = a.distTo(0, e * STUMP_Z), late = g.distTo(0, e * (STUMP_Z + .35)) / 6.6 - near / clamp(13 + near * .55, 15, 31) - .45, wait = clamp(Math.max(Math.abs(wrapPi(a.yawT - a.yaw)) / 11 + pause, late), 0, 1.3);
+    const near = a.distTo(0, e * STUMP_Z), late = g.distTo(0, e * (STUMP_Z + .35)) / 6.6 - near / clamp(13 + near * .55, 15, 31) - .45, wait = clamp(Math.max(this.squareUp(a, e) + pause, late), 0, 1.3);
     if (g.distTo(0, e * (STUMP_Z + .35)) > 1.2 && e > 0) { g.goto(.4 * this.hand, e * (STUMP_Z + .9), 5.5, .2); g.look = this.ballPos; g.lookW = 1; }
-    this.after(wait, () => { if (!this.live || this.holder !== a || this.outHow) return; a.inLeft = false; a.act('throw', FIELD.throw, { mir: this.lefty(a), root: [0, 0, .44], rate: 1.05, cue: [[0, () => this.throwTo(a, g, e)]] }, .16); });
+    this.windUp(a, e, wait, 1.05, () => this.throwTo(a, g, e));
   }
   private shying: { e: number; t: number } | null = null;
   /** pick up, turn and throw at the stumps; whoever is behind them backs up */
   private shy(a: Actor, e: number) {
-    const Z = e * STUMP_Z, A = this.A, h = this.hand; a.look = [0, .5, Z]; a.lookW = 1; a.face(0, Z); const g = this.guard(e, this.field.indexOf(a)); if (g) g.goto(0, e * (STUMP_Z + (this.runs.going ? .8 : 1.6)), 6.4, .15);
+    const A = this.A, h = this.hand, g = this.guard(e, this.field.indexOf(a)); if (g) g.goto(0, e * (STUMP_Z + (this.runs.going ? .8 : 1.6)), 6.4, .15);
     if (e > 0 && !this.runs.going) { if (A.play?.kind === 'shot') A.play.end = Math.min(A.play.end, A.play.t + .1); A.goto(-1.0 * h, 9.15, 2.6, .1); A.look = this.ballPos; A.lookW = 1; } // the batter gets out of the line, bat and feet inside the crease
     this.rig.end = e; this.rig.cut('shy');
-    this.after(clamp(Math.abs(wrapPi(a.yawT - a.yaw)) / 11, .04, .4) + (this.runs.going ? 0 : .30), () => { if (!this.live || this.holder !== a || this.outHow) return; a.inLeft = false; a.act('throw', FIELD.throw, { mir: this.lefty(a), root: [0, 0, .44], rate: this.runs.going ? 1.3 : 1.12, cue: [[0, () => this.atWicket(a, e, g)]] }, .14); });
+    this.windUp(a, e, clamp(this.squareUp(a, e), .04, .45) + (this.runs.going ? 0 : .30), this.runs.going ? 1.3 : 1.12, () => this.atWicket(a, e, g));
   }
   private atWicket(a: Actor, e: number, g: Actor | null) {
     const from = a.ch.palm(v3(), !this.lefty(a)), Z = e * STUMP_Z, D = Math.hypot(from[0], from[2] - Z), r = this.rng, A = e * this.A.pos[2] > 7 ? this.A : e * this.B.pos[2] > 7 ? this.B : null, u = A ? (A.pos[2] - from[2]) / (Z - from[2] || 1) : -1; if (A && g && u > .1 && u < 1 && Math.abs(from[0] * (1 - u) - A.pos[0]) < .36) { this.throwTo(a, g, e); return; }
     const on = r.chance(clamp(1.0 - D * .035, .3, .86) * (this.runs.going ? .8 : 1)); if (!on && g && r.chance(.85)) { this.throwTo(a, g, e); return; } // wide of the stumps, into the hands of the man behind them
     const to: V3 = on ? [clamp(r.gauss(.045), -.09, .09), r.range(.22, .56), Z] : [(r.chance(.5) ? 1 : -1) * r.range(.19, .42), r.range(.25, .8), Z], s = solveThrow(from, to, clamp(17 + D * .3, 17, 24)), B = this.ball;
-    this.holder = null; a.hasBall = false; a.look = this.ballPos; B.p = from; B.v = s.v; B.w = [0, 0, 0]; B.swing = 0; B.bounces = 1; B.rolling = false; this.acc = 0; this.snd.throwBall(); this.shying = { e, t: this.t + s.t };
+    this.holder = null; a.hasBall = false; this.after(.3, () => { a.look = this.ballPos; }); B.p = from; B.v = s.v; B.w = [0, 0, 0]; B.swing = 0; B.bounces = 1; B.rolling = false; this.acc = 0; this.snd.throwBall(); this.shying = { e, t: this.t + s.t };
     this.after(s.t + .03, () => { const S = this.shying; if (!S || !this.live || this.outHow) return; this.shying = null; this.snd.crowdOoh(.7); this.over = true; this.beginPlay(.05); });
   }
   /** a throw has hit the stumps */
@@ -322,7 +327,7 @@ export class Game {
   /** a left-arm bowler throws with the hand he bowls with */
   private lefty(a: Actor) { return this.bowler.leftArm && a === this.field[this.match.i.bowler]; }
   private throwTo(a: Actor, g: Actor, e: number) {
-    const from = a.ch.palm(v3(), !this.lefty(a)), D = Math.hypot(from[0], from[2] - e * STUMP_Z), r = this.rng, sp = clamp(13 + D * .55, 15, 31), tz = e * (STUMP_Z + .35), gd = g.distTo(0, tz), gv = 6.6, tx = this.beside(from, e), eta = D / (sp * .9), can = Math.max(0, eta - .30) * gv, u = gd < .01 ? 1 : Math.min(1, can / gd), gx = lerp(g.pos[0], tx, u), gz = lerp(g.pos[2], tz, u), to: V3 = [gx + r.gauss(.08 + D * .003), .95 + r.gauss(.06 + D * .003), gz], s = solveThrow(from, to, sp); this.holder = null; a.hasBall = false; a.look = this.ballPos; const B = this.ball; B.p = from; B.v = s.v; B.w = [0, 0, 0]; B.swing = 0; B.bounces = 0; B.rolling = false; this.acc = 0; this.snd.throwBall(); this.throwing = { to: e, t: this.t + s.t, actor: g }; if (this.runs.going && !this.userBowls) { this.rig.end = e; if (D > 24) this.rig.glide('runs'); } else if (this.runs.going) { this.rig.end = e; this.rig.glide('runs'); }
+    const from = a.ch.palm(v3(), !this.lefty(a)), D = Math.hypot(from[0], from[2] - e * STUMP_Z), r = this.rng, sp = clamp(13 + D * .55, 15, 31), tz = e * (STUMP_Z + .35), gd = g.distTo(0, tz), gv = 6.6, tx = this.beside(from, e), eta = D / (sp * .9), can = Math.max(0, eta - .30) * gv, u = gd < .01 ? 1 : Math.min(1, can / gd), gx = lerp(g.pos[0], tx, u), gz = lerp(g.pos[2], tz, u), to: V3 = [gx + r.gauss(.08 + D * .003), .95 + r.gauss(.06 + D * .003), gz], s = solveThrow(from, to, sp); this.holder = null; a.hasBall = false; this.after(.3, () => { a.look = this.ballPos; }); const B = this.ball; B.p = from; B.v = s.v; B.w = [0, 0, 0]; B.swing = 0; B.bounces = 0; B.rolling = false; this.acc = 0; this.snd.throwBall(); this.throwing = { to: e, t: this.t + s.t, actor: g }; if (this.runs.going && !this.userBowls) { this.rig.end = e; if (D > 24) this.rig.glide('runs'); } else if (this.runs.going) { this.rig.end = e; this.rig.glide('runs'); }
     { const q = Math.hypot(from[0] - gx, from[2] - gz) || 1; g.goto(gx - (from[0] - gx) / q * .42, gz - (from[2] - gz) / q * .42, 7, .1); g.accel = 12; } g.look = this.ballPos;
     const q = Math.hypot(to[0] - from[0], to[2] - from[2]) || 1, it = { t: s.t, p: [...to] as V3, v: [(to[0] - from[0]) / q * sp * .85, -2.5, (to[2] - from[2]) / q * sp * .85] as V3, take: 'catchLow' as const, margin: 0 };
     this.after(Math.max(0, s.t - .42), () => { if (this.throwing?.actor !== g) return; it.t = Math.min(.42, s.t); const c = choose(g, it, r); c.lead = it.t; begin(g, c, it, () => true); });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { POST } from '../api/visit.js'; import { GET } from '../api/stats.js'; import { day } from '../api/_store.js';
+import { POST } from '../api/visit.js'; import { GET } from '../api/stats.js'; import { connection, day } from '../api/_store.js';
 import { fakeRedis } from './redis.mjs';
 const old = { ...process.env }, net = globalThis.fetch; let db;
 beforeEach(() => { db = fakeRedis(); process.env.KV_REST_API_URL = 'https://db.test'; process.env.KV_REST_API_TOKEN = 'x'; globalThis.fetch = async (_u, o) => new Response(JSON.stringify(db(JSON.parse(o.body)))); });
@@ -15,3 +15,4 @@ test('other sites and odd requests are turned away', async () => {
 });
 test('without a database the game carries on and the page says so', async () => { delete process.env.KV_REST_API_URL; expect((await send({ what: 'open', id: 'aaaaaaaa-1' })).status).toBe(204); expect(await stats()).toEqual({ ready: false }); });
 test('the day changes at midnight in Pakistan', () => { expect(day(0, Date.UTC(2026, 11, 29, 18, 59))).toBe('2026-12-29'); expect(day(0, Date.UTC(2026, 11, 29, 19, 1))).toBe('2026-12-30'); expect(day(1, Date.UTC(2026, 11, 31, 20))).toBe('2026-12-31'); });
+test('the database is found under whatever prefix the dashboard gave it', () => { expect(connection({ STORAGE_KV_REST_API_URL: 'u', STORAGE_KV_REST_API_TOKEN: 't', STORAGE_KV_REST_API_READ_ONLY_TOKEN: 'r' })).toEqual({ url: 'u', token: 't' }); expect(connection({ A_KV_REST_API_URL: 'u', B_KV_REST_API_TOKEN: 't' })).toBe(null); });
