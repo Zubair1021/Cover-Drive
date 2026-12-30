@@ -272,10 +272,16 @@ export class Game {
   private guard(e: number, not: number): Actor | null { const keep = this.field.findIndex((a) => a.role === 'keep'), first = e > 0 ? keep : this.match.i.bowler; if (first !== not) return this.field[first]; let b: Actor | null = null, d = 1e9; this.field.forEach((a, i) => { if (i === not || i === keep || i === this.match.i.bowler) return; const q = a.distTo(0, e * STUMP_Z); if (q < d) { d = q; b = a; } }); return b; }
   /** run to the interception point and time the right action onto it */
   private approach(it: Intercept) {
-    const a = this.field[it.who], gen = this.planT, g = choose(a, it, this.rng); run(a, g, it.t); if (it.t - g.lead > .5 && g.kind !== 'dive') a.ready = 1;
+    const a = this.field[it.who], gen = this.planT, g = choose(a, it, this.rng); run(a, g, it.t); /* only a ball that is coming to him is worth waiting for */ if (it.t - g.lead > .5 && g.kind !== 'dive' && Math.hypot(...it.v) > 3) a.ready = 1;
     // eyes on the ball: the pace is judged again on the way
     for (let q = .35; q < it.t - g.lead - .25; q += .35) this.after(q, () => { if (this.planT === gen && a.target) run(a, g, it.t - (this.t - gen)); });
     this.after(Math.max(0, it.t - g.lead), () => { if (this.planT === gen) begin(a, g, it, (short) => { if (this.planT !== gen || this.phase !== 'play' || !this.here(it)) return false; if (short < .35) return this.take(it, a, g.free); /* not there in time: the ball runs on and somebody has to go after it */ if (this.live && !this.outHow && this.phase === 'play') this.beginPlay(.12); return false; }); });
+  }
+  /** a ball lying about while the man sent for it stands still: send somebody now */
+  private stood = 0;
+  private nobodyWaits(dt: number) {
+    const a = this.catcher && this.field[this.catcher.who], B = this.ball, still = !!a && this.phase === 'play' && this.live && !this.outHow && !this.holder && !this.throwing && !this.shying && !a.play && a.speed < .5 && B.p[1] < .4 && Math.hypot(...B.v) < 2 && a.distTo(B.p[0], B.p[2]) > .9;
+    this.stood = still ? this.stood + dt : 0; if (this.stood > .2) { this.stood = 0; this.beginPlay(0); }
   }
   /** the ball really is where this take was planned for: it may have come off a bat, a body or the stumps since */
   private here(it: { p: V3; v: V3 }) { const p = this.ball.p; return Math.hypot(p[0] - it.p[0], p[1] - it.p[1], p[2] - it.p[2]) < .4 + Math.hypot(...it.v) * .03; }
@@ -512,7 +518,7 @@ export class Game {
   }
   /** how far a player's body and bat reach towards end e */
   private reachOf(a: Actor, e: number, feet = false) { let far = -9; const w = v3(), P = a.ch.pose.p; if (feet) { for (const j of [Bn.L + Sd.Foot, Bn.R + Sd.Foot, Bn.L + Sd.Toe, Bn.R + Sd.Toe]) far = Math.max(far, a.ch.toWorld(w, P[j])[2] * e + (j === Bn.L + Sd.Foot || j === Bn.R + Sd.Foot ? .05 : .07)); return far; } for (const p of P) far = Math.max(far, a.ch.toWorld(w, p)[2] * e); if (a.bat) { a.bat.updateMatrix(); const m = a.bat.matrix.elements; far = Math.max(far, (m[14] - m[6] * .89) * e); } return far; }
-  private appeal() { this.snd.appeal(); this.exT = .6; for (const i of [this.match.i.bowler, this.field.findIndex((a) => a.role === 'keep')]) this.after(i === this.match.i.bowler ? .35 : .15, () => { const a = this.field[i]; a.stopAct(.1); a.target = null; a.act('appeal', FIELD.appeal, {}, .15); }); }
+  private appeal() { this.snd.appeal(); this.exT = .6; for (const i of [this.match.i.bowler, this.field.findIndex((a) => a.role === 'keep')]) this.after(i === this.match.i.bowler ? .35 : .15, () => { const a = this.field[i]; /* the ball is loose and it is his: fetch it first */ if (this.phase === 'play' && this.live && !this.outHow && !this.holder && this.catcher?.who === i) return; a.stopAct(.1); a.target = null; a.act('appeal', FIELD.appeal, {}, .15); }); }
   /** past a swinging bat and into the gloves: sometimes they hear a noise that was not there, and now and then so does the umpire */
   private falseAppeal(k: Actor, at: number, side: number): boolean {
     if (this.setup.user < 0 || this.scene || this.noBall || this.match.i.freeHit || this.isWide || !this.pick || this.pick.name === 'leave' || side < -.16 || side > .46 || !this.rng.chance(.17)) return false; this.doubt = { how: 'caught', out: false, close: false, by: k, striker: true, tv: false, bat: false, at, short: 0, runner: -1, end: 1 }; this.given = this.rng.chance(.25); this.appeal(); if (this.given) this.after(1.25, () => this.wicket('caught', k, true)); else { this.endPlay(2.8); this.after(1.2, () => this.notOut()); } return true;
@@ -602,7 +608,7 @@ export class Game {
     if (this.scene === 'bowled') return; const B = this.ball, A = this.A, h = this.hand, legZ = A.pos[2] - (this.pick && !SHOTS[this.pick.name].back ? .34 : .06), legX = A.pos[0] + (this.pick && !SHOTS[this.pick.name].back ? .10 : -.02) * h; if (!(z0 < legZ && B.p[2] >= legZ)) return; if (Math.abs(B.p[0] - legX) > .155 || B.p[1] > .78) { this.beaten = true; this.ts = 1; this.afterBat(); return; }
     const inLine = B.p[0] * h, stump = atPlane(this.ball, STUMP_Z, this.surface), hits = !!stump && Math.abs(stump.p[0]) < .15 && stump.p[1] < .75, seen: Seen = { pitchX: this.pitchAt ? this.pitchAt[0] * h : null, hitX: inLine, x: (stump?.p[0] ?? 9) * h, y: stump?.p[1] ?? 9, shot: !!this.pick && this.pick.name !== 'leave' }, legal = !this.noBall && !this.match.i.freeHit, nick = legal && !this.scene && this.setup.user >= 0 && seen.shot && this.rng.chance(.11), lbw = legal && !(nick && this.rng.chance(.5)) && impression(seen, .034, this.rng), hit = this.flown.length; this.flown.push([...B.p]); if (legal) { this.seen = seen; this.given = lbw; this.track = { path: [...this.flown, ...onwards(B, this.surface)], hit, pitch: this.flownPitch, ...judge(seen) }; const T = this.track; this.doubt = { how: 'lbw', out: T.out && !nick, close: T.close && !nick, by: null, striker: true, tv: false, bat: nick, at: this.rec.time - (nick ? .035 : 0), pad: this.rec.time, short: 0, runner: -1, end: 1 }; } this.padHit = true; this.snd.pad(); this.keyRec = this.rec.time; const r = this.rng; B.v = [r.gauss(1.6) + B.v[0] * .2, r.range(.2, 1.6), -Math.abs(B.v[2]) * r.range(.05, .14)]; B.w = [0, 0, 0]; B.swing = 0;
     const near = hits || lbw || (Math.abs(stump?.p[0] ?? 1) < .28 && stump!.p[1] < .95); if (!near) this.track = this.doubt = null; if (near) { this.appeal(); if (lbw) { this.phase = 'play'; this.live = true; this.after(1.35, () => this.wicket('lbw', null, true)); return; } this.after(1.25, () => this.notOut()); }
-    this.beginPlay(near ? 1.0 : .1);
+    this.beginPlay(.1);
   }
   private checkStumps(x0: number, y0: number, z0: number) {
     const B = this.ball; for (const e of [1, -1]) { const Z = e * STUMP_Z; if (this.wickets[e > 0 ? 0 : 1].broken || !((z0 - Z) * (B.p[2] - Z) <= 0 && z0 !== B.p[2])) continue; const u = (Z - z0) / (B.p[2] - z0), x = lerp(x0, B.p[0], u), y = lerp(y0, B.p[1], u); if (Math.abs(x) > .0965 + .018 + BALL_R || y > .735 + BALL_R * .6) continue; if (this.throwing) continue;
@@ -644,7 +650,7 @@ export class Game {
       this.ballPos[0] = S[0]; this.ballPos[1] = S[1]; this.ballPos[2] = S[2]; this.ballMesh.visible = true; this.ballMesh.position.set(S[0], S[1], S[2]); this.ballMesh.scale.setScalar(this.land.crowd || this.rig.shot === 'stand' ? 1.7 : 1); const w = this.ball.w, wl = Math.hypot(...w); if (!this.holder && wl > .5) this.ballMesh.quaternion.premultiply(spinQ.setFromAxisAngle(spinA.set(w[0] / wl, w[1] / wl, w[2] / wl), wl * dt));
       if (this.touched && !this.holder && !this.land.crowd && !this.throwing && (this.phase === 'play' || this.phase === 'dead') && this.struck.length < 500 && this.rec.time - (this.struck.at(-1)?.t ?? -1) > .028) this.struck.push({ t: this.rec.time, p: [S[0], S[1], S[2]] });
       if (this.bigMoment && !this.rec.hold && this.rec.oldest > Math.min(this.keyRec, Math.max(this.contactRec, this.relT)) - .75) this.rec.hold = true;
-      this.wickets.forEach((k) => k.update(dt)); if (this.phase !== 'wait' && this.phase !== 'done') this.rec.capture(dt, this.ballMesh, this.wickets); if (this.phase === 'play' && this.t - this.planT > 14) this.endPlay(.2); if (this.phase === 'flight' && this.t > 4) { this.beaten = true; this.endPlay(.3); }
+      this.wickets.forEach((k) => k.update(dt)); if (this.phase !== 'wait' && this.phase !== 'done') this.rec.capture(dt, this.ballMesh, this.wickets); if (this.phase === 'play' && this.t - this.planT > 14) this.endPlay(.2); this.nobodyWaits(dt); if (this.phase === 'flight' && this.t > 4) { this.beaten = true; this.endPlay(.3); }
       if (this.phase === 'dead') this.offerReview(); if (this.phase === 'dead' && this.t >= this.deadT) { if (!this.startReplay()) void this.settle(); }
     }
     if (this.party) this.party.update(Math.min(.05, raw), this.E.cam); this.present(Math.min(.05, raw));

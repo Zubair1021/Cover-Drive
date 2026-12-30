@@ -31,7 +31,7 @@ export function planField(ball: BallState, men: FielderState[], horizon = 11): F
       // a skied ball is allowed to drop to eye level; only one that would sail over is worth a leap
       if (take === 'catchHigh' && s.p[1] > 1.85) { for (let k = i + 1; k < end && path[k].p[1] > 1.2 && !path[k].bounced && Math.hypot(path[k].p[0], path[k].p[2]) < LAST; k++) { const n = path[k]; if (n.p[1] < 1.85 && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take, margin: free - need }; break; } } }
       // a comfortable standing stop a moment later beats a full-length dive; how long a man waits for it depends on the pace of the ball
-      if (take === 'dive') { for (let k = i + 1; k < Math.min(end, i + (vb > 9 ? 9 : 16)); k++) { const n = path[k]; if (n.p[1] < 1.2 && Math.hypot(n.p[0], n.p[2]) < LAST && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take: 'pickup', margin: 0 }; break; } } }
+      if (take === 'dive') { for (let k = i + 1; k < Math.min(end, i + (vb > 9 ? 9 : vb > 2.5 ? 16 : 44)); k++) { const n = path[k]; if (n.p[1] < 1.2 && Math.hypot(n.p[0], n.p[2]) < LAST && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take: 'pickup', margin: 0 }; break; } } }
       break;
     }
     // going over the rope within reach of a man who jumps from inside it
