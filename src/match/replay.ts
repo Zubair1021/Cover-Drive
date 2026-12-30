@@ -56,5 +56,7 @@ export class Recorder {
   }
   actorAt(time: number, who: number, o: V3): boolean { if (this.count < 2 || who < 0) return false; const [i] = this.place(time), g = (i * MAX + who) * FN; for (let n = 0; n < 3; n++) o[n] = this.f[g + 3 + n]; return true; }
   /** stop storing so the start of the ball is not overwritten; the clock goes on */ hold = false;
+  /** the ball between two pictures as well: at full pace it moves half a metre from one to the next */
+  ballOn(time: number, o: V3) { const [i, j, u] = this.place(time), B = this.ball; for (let n = 0; n < 3; n++) o[n] = lerp(B[i * 8 + n], B[j * 8 + n], u); return o; }
   ballAt(time: number, o: V3) { let k = this.count - 1; while (k > 0 && this.t[(this.head - this.count + k + N) % N] > time) k--; const i = (this.head - this.count + k + N) % N; o[0] = this.ball[i * 8]; o[1] = this.ball[i * 8 + 1]; o[2] = this.ball[i * 8 + 2]; return o; }
 }

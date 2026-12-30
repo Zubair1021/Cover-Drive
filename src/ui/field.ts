@@ -3,13 +3,15 @@ import { fieldProblem, FIELDS, FieldSet, positionName, RING } from '../match/tea
 import { btn, el } from './dom';
 
 const SCALE = .72, C = 50; // 1 m on the drawing; the batter's stumps sit 8.8 m from the middle
+/** the picture is seen from behind the bowler's arm, like the match itself: batter at the top, and a right-hander's off side on the LEFT */
+export const onMap = ([a, d]: readonly [number, number, ...unknown[]], hand: number): [number, number] => { const r = a * Math.PI / 180, x = Math.sin(r) * d * hand, z = 8.8 - Math.cos(r) * d; return [C - x * SCALE, C - z * SCALE]; };
+/** back from a point on the picture to a place in the field, kept inside the rope and off the pitch */
+export const offMap = (X: number, Y: number, hand: number): [number, number] => { let x = (C - X) / SCALE, z = (C - Y) / SCALE; const q = Math.min(1, 62 / Math.hypot(x, z)); x *= q; z *= q; if (Math.abs(x) < 2.2 && Math.abs(z) < 12.5) x = (x < 0 ? -1 : 1) * 2.2; const dz = 8.8 - z, dx = x * hand; return [Math.round(Math.atan2(dx, dz) * 180 / Math.PI), Math.max(4, Math.hypot(dx, dz))]; };
 export interface FieldAsk { set: FieldSet; /** +1 right-hander, -1 left-hander */ hand: number; pp: boolean; kit: string; ink: string; done(f: FieldSet | null): void }
 export function fieldEditor(A: FieldAsk): HTMLElement {
   let F = A.set.map((f) => [...f] as [number, number, string]), pick = 0; const root = el('div', 'card fieldset'), stage = el('div', 'oval'), side = el('div', 'aside'), msg = el('p', 'warn'), list = el('ol', 'names'), go = btn('Use this field', () => A.done(F.map(([a, d]) => [a, d, positionName(a, d)])), 'go');
   root.innerHTML = `<header><div><h2>Set your field</h2><span>${A.pp ? 'Powerplay: 2 may stand outside the ring' : 'Up to 5 may stand outside the ring'}</span></div></header>`; const body = el('div', 'body'); root.append(body); body.append(stage, side);
-  // the picture is seen from behind the bowler's arm: batter at the top
-  const pos = ([a, d]: readonly [number, number, ...unknown[]]) => { const r = a * Math.PI / 180, x = Math.sin(r) * d * A.hand, z = 8.8 - Math.cos(r) * d; return [C + x * SCALE, C - z * SCALE]; };
-  const from = (X: number, Y: number): [number, number] => { let x = (X - C) / SCALE, z = (C - Y) / SCALE; const q = Math.min(1, 62 / Math.hypot(x, z)); x *= q; z *= q; if (Math.abs(x) < 2.2 && Math.abs(z) < 12.5) x = (x < 0 ? -1 : 1) * 2.2; const dz = 8.8 - z, dx = x * A.hand; return [Math.round(Math.atan2(dx, dz) * 180 / Math.PI), Math.max(4, Math.hypot(dx, dz))]; };
+  const pos = (f: readonly [number, number, ...unknown[]]) => onMap(f, A.hand), from = (X: number, Y: number) => offMap(X, Y, A.hand);
   const ring = RING * SCALE, by = C - 8.8 * SCALE;
   stage.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#2f6a2b"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${5 + i * 11} 0h5.500v100h-5.500z" fill="#37772f" clip-path="url(#ov)"/>`).join('')}<clipPath id="ov"><circle cx="50" cy="50" r="49"/></clipPath><circle cx="50" cy="50" r="${66 * SCALE}" fill="none" stroke="#fff" stroke-width=".7"/><circle cx="50" cy="${by}" r="${ring}" fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".75" stroke-width=".35" stroke-dasharray="1.500 1.200"/><rect x="48.700" y="${C - 11 * SCALE}" width="2.600" height="${22 * SCALE}" fill="#d2bd8a"/></svg>`;
   const mark = (cls: string, x: number, y: number, t: string) => { const e = el('span', cls, t); e.style.left = `${x}%`; e.style.top = `${y}%`; stage.append(e); return e; }; mark('fix', 50, by, 'Batter'); mark('fix', 50, C + 13 * SCALE, 'Bowler');

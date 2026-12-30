@@ -98,7 +98,7 @@ class App {
   }
 }
 /** a match that nobody is scoring on screen */
-function silentHud(done: () => void): Hud { const f = () => {}; return { setField: () => Promise.resolve(null), score: f, banner: f, moment: f, caption: f, speed: f, timing: f, bowling: f, meter: f, prompt: f, review: f, wave: f, replay: f, tech: f, overEnd: f, pickBowler: (g) => Promise.resolve(g.match.bowlerOptions()[0]), inningsEnd: () => Promise.resolve(), finish: () => {}, result: () => setTimeout(done, 5000) }; }
+function silentHud(done: () => void): Hud { const f = () => {}; return { setField: () => Promise.resolve(null), score: f, banner: f, moment: f, caption: f, speed: f, timing: f, bowling: f, meter: f, prompt: f, review: f, wave: f, replay: f, tech: f, powerplayOver: f, overEnd: f, pickBowler: (g) => Promise.resolve(g.match.bowlerOptions()[0]), inningsEnd: () => Promise.resolve(), finish: () => {}, result: () => setTimeout(done, 5000) }; }
 function stumpTexture() { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#f2efe6'; x.fillRect(0, 0, 64, 256); x.fillStyle = '#c8202c'; x.fillRect(0, 40, 64, 150); x.fillStyle = '#fff'; x.font = '800 40px "Archivo Variable", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (const X of [16, 48]) { x.save(); x.translate(X, 115); x.rotate(-Math.PI / 2); x.scale(1, .55); x.fillText('ORIVO', 0, 2); x.restore(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
 try {

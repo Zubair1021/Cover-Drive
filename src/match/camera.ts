@@ -3,7 +3,7 @@ import type { Engine } from '../core/engine';
 import { clamp, damp, lerp, V3 } from '../core/math';
 import type { Actor } from './actor';
 
-export type Shot = 'batting' | 'bowling' | 'follow' | 'runs' | 'close' | 'orbit' | 'replay' | 'menu' | 'cine' | 'rope' | 'keeper' | 'shy' | 'stand' | 'huddle' | 'umpire';
+export type Shot = 'batting' | 'bowling' | 'follow' | 'runs' | 'close' | 'orbit' | 'replay' | 'menu' | 'cine' | 'rope' | 'keeper' | 'shy' | 'stand' | 'huddle' | 'umpire' | 'spread';
 export interface ReplayAngle { pos: V3; look: V3 | null; /** 0 = locked off, 1 = pan with the ball */ track: number; fov: number; blur: number; /** go exactly where told */ hard?: boolean }
 
 export class CameraRig {
@@ -60,6 +60,8 @@ export class CameraRig {
       case 'close': { const s = this.subject; if (s) { if (this.snap) this.closeA = this.clearAngle(s); const a = s.yaw + this.closeA + Math.sin(this.t * .3) * .1; const D = this.full ? 6.4 : 4; p = [s.pos[0] + Math.sin(a) * D, this.full ? 1.2 : 1.55, s.pos[2] + Math.cos(a) * D]; l = [s.pos[0], this.full ? 1.16 : 1.42, s.pos[2]]; fov = this.full ? 23 : 25; F = D; A = 1; kp = 4; kl = 5; } break; }
       case 'umpire': { const s = this.subject; if (s) { if (this.snap) this.closeA = this.clearAngle(s); const a = s.yaw + this.closeA * .8, D = 4.7 - Math.min(.35, this.t * .16); p = [s.pos[0] + Math.sin(a) * D, 1.40, s.pos[2] + Math.cos(a) * D]; l = [s.pos[0], 1.40, s.pos[2]]; fov = 27; F = D; A = .9; kp = 4; kl = 5; } break; }
       case 'replay': { const a = this.angle!; p = a.pos; const w = a.track; l = a.look ? [lerp(a.look[0], ball[0], w), lerp(a.look[1], ball[1], w), lerp(a.look[2], ball[2], w)] : [...ball]; fov = a.fov; F = Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]); A = a.blur; kl = 14; if (a.hard) { kp = kl = 400; this.fov = fov * tall ** .5; } break; }
+      /** from the rope: a fielder runs out towards us, the pitch and the others behind him */
+      case 'spread': { const s = this.subject!, d = Math.hypot(s.pos[0] - this.rope[0], s.pos[2] - this.rope[2]); p = this.rope; l = [s.pos[0] * .97, .9, s.pos[2] * .97]; fov = clamp(660 / Math.max(d, 6), 24, 44); kl = 4; F = d; A = .03; break; }
       case 'orbit': { const a = this.t * .05 + 2.6; p = [Math.sin(a) * 34, 9 + Math.sin(this.t * .1) * 2, Math.cos(a) * 34]; l = [0, 2, 0]; fov = 42; break; }
       case 'menu': { const s = this.subject, a = Math.sin(this.t * .10) * .16 + .10, c = s ? s.pos : [0, 0, 0], w = (innerWidth - this.inset) / innerHeight, d = 5.8 * clamp(.82 / w, 1, 1.7); p = [c[0] + .7 + Math.sin(a) * d, 1.35, c[2] + Math.cos(a) * d]; l = [c[0] + .7, .93, c[2]]; fov = 27; F = d; A = .32; kp = 3; kl = 3; break; }
     }

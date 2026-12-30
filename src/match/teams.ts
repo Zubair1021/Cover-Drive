@@ -45,13 +45,15 @@ export function venueOf(id: string, pitch?: string): VenueInfo { const v = VENUE
 export type FieldSet = [number, number, string][];
 export const FIELDS: Record<'attack' | 'balanced' | 'defend' | 'spin', FieldSet> = {
   attack: [[158, 17, 'first slip'], [151, 17.5, 'second slip'], [100, 26, 'point'], [60, 27, 'cover'], [22, 28, 'mid-off'], [-22, 28, 'mid-on'], [-68, 26, 'midwicket'], [-140, 60, 'fine leg'], [128, 58, 'third man']],
-  balanced: [[158, 17, 'slip'], [98, 27, 'point'], [58, 28, 'cover'], [18, 28, 'mid-off'], [-20, 28, 'mid-on'], [-62, 28, 'midwicket'], [-104, 60, 'deep square leg'], [-144, 59, 'fine leg'], [70, 61, 'deep cover']],
-  defend: [[104, 28, 'point'], [46, 28, 'extra cover'], [-38, 28, 'midwicket'], [72, 61, 'deep cover'], [14, 62, 'long-off'], [-16, 62, 'long-on'], [-64, 61, 'deep midwicket'], [-108, 60, 'deep square leg'], [134, 58, 'third man']],
+  balanced: [[158, 17, 'slip'], [98, 27, 'point'], [58, 28, 'cover'], [18, 28, 'mid-off'], [-17, 61, 'long-on'], [-62, 28, 'midwicket'], [-104, 60, 'deep square leg'], [-144, 59, 'fine leg'], [70, 61, 'deep cover']],
+  defend: [[104, 28, 'point'], [46, 28, 'extra cover'], [-38, 28, 'midwicket'], [72, 61, 'deep cover'], [14, 62, 'long-off'], [-16, 62, 'long-on'], [-64, 61, 'deep midwicket'], [-108, 60, 'deep square leg'], [128, 27, 'short third']],
   spin: [[160, 5.5, 'slip'], [96, 26, 'point'], [54, 27, 'cover'], [18, 28, 'mid-off'], [-30, 28, 'midwicket'], [14, 62, 'long-off'], [-18, 62, 'long-on'], [-72, 61, 'deep midwicket'], [-112, 58, 'deep square leg']],
 };
 
 /** balls of the innings with only two fielders allowed out: the first three overs in ten */
 export const powerplay = (overs: number) => Math.max(1, Math.round(overs * .3)) * 6;
+/** the men who move when the field changes: for every new place, the nearest old one nobody else has come from. Same order as the new field */
+export function movesFrom(old: FieldSet, now: FieldSet): number[] { const at = (f: FieldSet[number]) => { const r = f[0] * Math.PI / 180; return [Math.sin(r) * f[1], -Math.cos(r) * f[1]]; }, P: [number, number, number][] = []; now.forEach((n, i) => old.forEach((o, j) => { const a = at(n), b = at(o); P.push([Math.hypot(a[0] - b[0], a[1] - b[1]), i, j]); })); const out: number[] = [], used = new Set<number>(); for (const [, i, j] of P.sort((a, b) => a[0] - b[0])) if (out[i] === undefined && !used.has(j)) { out[i] = j; used.add(j); } return out; }
 /** distance a fielder may stand and still count as inside the ring */
 export const RING = 28.5;
 const NAMED: [number, number, number, string][] = [[158, 12, 24, 'slip'], [140, 8, 24, 'gully'], [98, 14, 45, 'point'], [120, 14, 45, 'backward point'], [62, 14, 45, 'cover'], [38, 14, 45, 'extra cover'], [14, 14, 48, 'mid-off'], [-14, 14, 48, 'mid-on'], [-46, 14, 45, 'midwicket'], [-92, 14, 45, 'square leg'], [-140, 14, 45, 'short fine leg'], [142, 24, 45, 'short third'], [60, 0, 14, 'silly mid-off'], [-60, 0, 14, 'short leg'], [160, 0, 12, 'slip'], [-160, 0, 24, 'leg slip'],

@@ -22,6 +22,14 @@ export function judge(v: Seen): { calls: Call[]; out: boolean; close: boolean } 
 }
 /** what somebody in the middle thinks they saw: `blur` is their error in metres at the stumps */
 export function impression(v: Seen, blur: number, r: Rng): boolean { const s: Seen = { pitchX: v.pitchX === null ? null : v.pitchX + r.gauss(blur * .7), hitX: v.hitX + r.gauss(blur * .5), x: v.x + r.gauss(blur), y: v.y + r.gauss(blur), shot: v.shot }; const j = judge(s); return j.out || (j.close && r.chance(.35)); }
+/** the umpire at the other end: the batter gets the benefit of the doubt, so it has to look out again and again, and now and then a good shout is simply missed */
+export function onField(v: Seen, r: Rng): boolean { let n = 0; for (let i = 0; i < 5; i++) if (impression(v, .055, r)) n++; return n >= 4 && !r.chance(.08); }
+/** how sure bowler and keeper are, 0 to 1. They saw it from their own places, so one shared error on top of the usual blur; a noise off the bat makes them think twice */
+export function sureness(d: { how: 'lbw' | 'caught' | 'run out' | 'stumped'; out: boolean; bat: boolean }, v: Seen | null, r: Rng): number {
+  if (d.how !== 'lbw' || !v) return d.out ? r.range(.70, .98) : r.range(.05, .64); const e: Seen = { pitchX: v.pitchX === null ? null : v.pitchX + r.gauss(.02), hitX: v.hitX + r.gauss(.015), x: v.x + r.gauss(.028), y: v.y + r.gauss(.03), shot: v.shot }; let n = 0; for (let i = 0; i < 24; i++) if (impression(e, .03, r)) n++; return n / 24 * (d.bat && r.chance(.7) ? .35 : 1);
+}
+/** how sure a side has to be: careful with its last review, freer with two in hand, and near the end there is nothing to save them for. `gone` is the share of the innings played */
+export const nerve = (left: number, gone: number) => (left <= 0 ? 9 : gone > .9 ? .32 : (left > 1 ? .48 : .64) - (gone > .7 ? .12 : 0));
 /** the decision after the pictures: umpire's call leaves it as it was */
 export const verdict = (t: { out: boolean; close: boolean }, onField: boolean) => (t.close ? onField : t.out);
 
@@ -36,7 +44,7 @@ export const stagesOf = (d: { how: Doubt['how']; bat: boolean }): Stage[] => (d.
 /** the panel, line by line, in the same order */
 export function linesOf(d: Doubt, foot: number, track: Call[]): Call[] {
   const cm = (v: number) => (v < 1 ? `${Math.max(1, Math.round(v * 100))} cm` : `${v.toFixed(1)} m`); return stagesOf(d).flatMap((s): Call[] => { switch (s) {
-    case 'foot': return [{ label: 'Front foot', text: `Legal, ${cm(foot)}`, tone: 'red' }];
+    case 'foot': return [{ label: 'Front foot', text: `Legal, ${cm(foot)}`, tone: 'green' }];
     case 'edge': return [{ label: 'Sound', text: d.bat ? 'Bat on ball' : 'No bat', tone: d.bat === (d.how === 'caught') ? 'red' : 'green' }];
     case 'heat': return [{ label: 'Heat', text: d.bat ? 'Mark on the edge' : 'Nothing', tone: d.bat ? 'red' : 'green' }];
     case 'line': return [{ label: d.how === 'stumped' ? 'Back foot' : 'Crease', text: d.short > 0 ? `Short, ${cm(d.short)}` : `Home, ${cm(-d.short)}`, tone: d.short > 0 ? 'red' : 'green' }];
