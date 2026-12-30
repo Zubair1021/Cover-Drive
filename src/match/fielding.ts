@@ -11,6 +11,8 @@ export interface Intercept { who: number; t: number; p: V3; v: V3; take: Take; m
 export interface FieldPlan { path: Sample[]; best: Intercept | null; boundary: { t: number; six: boolean; p: V3 } | null; /** closest player even if a boundary beats everyone */ chaser: number }
 
 const accelTime = .32;
+/** metres a dive out of the run gains over staying on the feet */
+const REACH = 2.15;
 export const timeToRun = (d: number, speed: number) => (d < .25 ? 0 : d / speed + accelTime * clamp(d / 3, .3, 1));
 
 export function planField(ball: BallState, men: FielderState[], horizon = 11): FieldPlan {
@@ -21,15 +23,15 @@ export function planField(ball: BallState, men: FielderState[], horizon = 11): F
     let mine: Intercept | null = null;
     for (let i = 1; i < end; i++) {
       const s = path[i], d = Math.hypot(s.p[0] - m.x, s.p[2] - m.z), run = Math.max(0, d - .5), edge = Math.hypot(s.p[0], s.p[2]) > LAST; if (s.p[1] > 2.65 || edge && !s.bounced) continue;
-      const free = s.t - m.busy - .22, vb = Math.hypot(s.v[0], s.v[1], s.v[2]); const need = timeToRun(run, m.speed), dive = timeToRun(Math.max(0, d - 1.9), m.speed);
+      const free = s.t - m.busy - .22, vb = Math.hypot(s.v[0], s.v[1], s.v[2]); const need = timeToRun(run, m.speed), dive = timeToRun(Math.max(0, d - REACH), m.speed);
       // reflex chances: a hard-hit ball cannot be followed over more than a stride
       if (s.t < .55 && vb > 14 && d > 1.9 - clamp((vb - 14) / 26, 0, 1) * .9) continue;
       let take: Take | null = null; if (need <= free) take = !s.bounced ? (s.p[1] > 1.15 ? 'catchHigh' : 'catchLow') : s.p[1] < 1.4 && !edge ? 'pickup' : null; if (!take && (need > free || edge) && dive <= free && s.p[1] < 1.1) take = s.bounced ? 'dive' : 'diveCatch';
       if (!take) continue; mine = { who, t: s.t, p: s.p, v: s.v, take, margin: free - need };
       // a skied ball is allowed to drop to eye level; only one that would sail over is worth a leap
       if (take === 'catchHigh' && s.p[1] > 1.85) { for (let k = i + 1; k < end && path[k].p[1] > 1.2 && !path[k].bounced && Math.hypot(path[k].p[0], path[k].p[2]) < LAST; k++) { const n = path[k]; if (n.p[1] < 1.85 && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take, margin: free - need }; break; } } }
-      // a comfortable standing stop shortly after beats a full-length dive
-      if (take === 'dive') { for (let k = i + 1; k < Math.min(end, i + 22); k++) { const n = path[k]; if (n.p[1] < 1.2 && Math.hypot(n.p[0], n.p[2]) < LAST && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take: 'pickup', margin: 0 }; break; } } }
+      // a comfortable standing stop a moment later beats a full-length dive; how long a man waits for it depends on the pace of the ball
+      if (take === 'dive') { for (let k = i + 1; k < Math.min(end, i + (vb > 9 ? 9 : 16)); k++) { const n = path[k]; if (n.p[1] < 1.2 && Math.hypot(n.p[0], n.p[2]) < LAST && timeToRun(Math.max(0, Math.hypot(n.p[0] - m.x, n.p[2] - m.z) - .5), m.speed) <= n.t - m.busy - .22) { mine = { who, t: n.t, p: n.p, v: n.v, take: 'pickup', margin: 0 }; break; } } }
       break;
     }
     // going over the rope within reach of a man who jumps from inside it

@@ -8,13 +8,14 @@ import type { PlayerAssets } from '../players/assets';
 import { Character } from '../players/character';
 import { skinMaterial } from '../players/materials';
 import { Clip, Ctl, ctlFrom } from '../players/rig';
-import { JOY, SHAKE } from '../players/joy';
+import { JOY } from '../players/joy';
 import { UMPIRE } from '../players/actions';
 import type { Crowd } from '../world/crowd';
 import { ContactShadows } from '../world/field';
 import type { Stadium } from '../world/stadium';
 import { btn, el } from '../ui/dom';
 import { Actor } from './actor';
+import { Handshake } from './handshake';
 import { capped, printAtlas, UMP_KIT } from './game';
 import { Pyro } from './pyro';
 import type { Team, VenueInfo } from './teams';
@@ -67,7 +68,7 @@ function cupMesh(a: string, b: string) {
 
 export class Prelude {
   /** nothing moves until the picture is up */ hold = false; private t = 0; private cut = -1; private actors: Actor[] = []; private sides: Actor[][] = []; private caps: [Actor, Actor]; private ump: Actor; private prints: THREE.CanvasTexture[]; private coin = coinMesh(); private cup: THREE.Group; private shade = new ContactShadows(24); private pyro = new Pyro(); private rng = new Rng((Math.random() * 1e9) | 0);
-  private root = el('div', 'pre'); private card = el('div', 'precard'); private panel = el('div', 'tosscard'); private msg = el('p', 'call'); private acts = el('div', 'pick'); private tip = el('p', 'tip'); private side: Side | null = null; private called: Side = 'Heads'; private flip = -1; private told = false; private off = false; private step = 0; private keys: AbortController = new AbortController(); private excite = .3;
+  private root = el('div', 'pre'); private card = el('div', 'precard'); private panel = el('div', 'tosscard'); private msg = el('p', 'call'); private acts = el('div', 'pick'); private tip = el('p', 'tip'); private side: Side | null = null; private called: Side = 'Heads'; private flip = -1; private told = false; private off = false; private step = 0; private keys: AbortController = new AbortController(); private excite = .3; private hands: Handshake | null = null;
   constructor(private E: Engine, private A: PlayerAssets, private stadium: Stadium, private crowd: Crowd, private snd: Sound, host: HTMLElement, private S: PreludeSetup) {
     this.prints = S.teams.map(printAtlas); this.cup = cupMesh(S.teams[0].ink, S.teams[1].ink); const T = S.teams;
     // five of each side, the captain in front
@@ -111,13 +112,13 @@ export class Prelude {
     this.told = true; const S = this.S, won = this.side === this.called, [me, them] = this.caps; if (won) { this.msg.textContent = `It is ${this.side!.toLowerCase()}. You have won the toss`; this.buttons(['Bat first', 'KeyB', () => this.go(0), ''], ['Bowl first', 'KeyF', () => this.go(1), 'alt']); this.excite = .9; this.snd.boundary(false, true); }
     else { const bat = theirChoice(S.venue, this.rng.next()); this.msg.textContent = `It is ${this.side!.toLowerCase()}. ${S.teams[1].name} won it and will ${bat ? 'bat' : 'bowl'}`; this.buttons(['Take the field', 'Space', () => this.go(bat), '']); if (!bat) this.acts.firstElementChild!.innerHTML = 'Pad up <kbd>Space</kbd>'; this.excite = .55; this.snd.crowdOoh(.7); }
     // hands are shaken, and the winner tells the umpire
-    me.place(-.47, .10, 0); them.place(.47, .10, 0); me.yaw = me.yawT = Math.PI / 2; them.yaw = them.yawT = -Math.PI / 2; me.look = [.5, 1.6, .1]; them.look = [-.5, 1.6, .1]; me.lookW = them.lookW = .8; me.act('shake', SHAKE, {}, 0); them.act('shake', SHAKE, { t: .1 }, 0); this.ump.stopAct(0); this.ump.place(-1.55, -.95, .5); const w = this.sides[won ? 0 : 1]; w.slice(1).forEach((a, i) => a.act('joy', JOY.clap, { t: i * .13 }, .2)); this.step = 1;
+    me.place(-.60, .10, 0); them.place(.60, .10, 0); this.hands = new Handshake(me, them, .22); this.ump.stopAct(0); this.ump.place(-1.55, -.95, .5); const w = this.sides[won ? 0 : 1]; w.slice(1).forEach((a, i) => a.act('joy', JOY.clap, { t: i * .13 }, .2)); this.step = 1;
   }
   private go(bat: number) { if (this.off) return; this.off = true; this.acts.replaceChildren(); this.S.start(bat); }
   update(dt: number) {
     this.t += dt; const E = this.E, cam = E.cam, t = this.t, n = this.cut; if (n < 4 && t >= CUTS[n + 1]) { this.show(n + 1); this.update(0); return; }
     if (this.flip >= 0) { const was = this.flip; this.flip += dt; if (was < LEAVE && this.flip >= LEAVE) this.snd.coin(); if (this.flip > LEAVE + 2.0 && was <= LEAVE + 2.0) this.msg.textContent = this.side!; if (!this.told && this.flip > LEAVE + 3.1) this.tell(); }
-    for (const a of this.actors) a.update(dt);
+    this.hands?.update(dt); for (const a of this.actors) a.update(dt);
     // ---- the camera
     const u = t - CUTS[n], tall = clamp(1.6 / (innerWidth / innerHeight), 1, 2.1), q = (a: number, b: number, s: number) => a + (b - a) * smooth(0, 1, clamp(u / s, 0, 1)); let p: V3, l: V3, fov: number, F = 20, A = 0, air = n === 4 && this.flip >= LEAVE && !this.told; const f = this.flip - LEAVE, k = coinAt(f, this.side ?? 'Heads');
     if (n === 0) { const a = 2.3 + u * .16, R = q(74, 46, 4.4); p = [Math.sin(a) * R, q(33, 13, 4.2), Math.cos(a) * R]; l = [0, q(4, 1, 4), 0]; fov = 46; }
@@ -125,7 +126,7 @@ export class Prelude {
     else if (n === 3) { const a = -.55 + u * .34; p = [Math.sin(a) * q(2.3, 1.75, 2.8), q(1.12, 1.42, 2.8), Math.cos(a) * q(2.3, 1.75, 2.8)]; l = [0, 1.24, 0]; fov = 27; F = 1.9; A = .55; }
     else if (air && f < 1.5) { const e = smooth(0, .35, f); p = [.25, 1.25, 4.2 - 1.5 * e]; l = [-.13, 1.25 + (k.y - 1.25) * e, .1]; fov = 34 - 14 * e; F = 2.7; A = .4 * e; }
     else if (air) { const e = smooth(1.5, 2.6, f); p = [-.13, .85 - .30 * e, .92 - .16 * e]; l = [-.13, .02, .43]; fov = 25; F = .7; A = .25; }
-    else if (this.step) { p = [.35, 1.42, 4.5]; l = [0, 1.12, 0]; fov = 30; F = 4.4; A = .35; }
+    else if (this.step) { const e = smooth(.1, 1.1, this.flip - LEAVE - 3.1); p = [.30 - .12 * e, 1.40, 4.1 - 1.1 * e]; l = [0, 1.20, 0]; fov = 30; F = 4.0 - 1.1 * e; A = .35; }
     else { const w = Math.min(u, 9); p = [.55 - w * .05, 1.5, 5.4 - w * .08]; l = [.06, 1.14, 0]; fov = 32; F = 5.2; A = .3; }
     if (cam.view?.enabled) cam.clearViewOffset(); cam.position.set(...p); cam.lookAt(...l); fov = Math.min(74, fov * (n === 4 && !(air && f > 1.5) ? tall ** .8 : tall ** .5)); if (Math.abs(cam.fov - fov) > .001) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); E.focus.dist = F; E.focus.amount = A;
     // ---- the coin: on the thumb, in the air, on the pitch

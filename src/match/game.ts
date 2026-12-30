@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, Rng, smooth, V3, v3, wrapPi } from '../core/math';
 import { Engine, QUALITY } from '../core/engine';
 import type { Sound } from '../core/audio';
-import { BEATEN, BOUNCE, JOY, markOf, NOD, ROAR, SALUTE, SHAKE, SHAKE_BAT, SIGN } from '../players/joy';
+import { BEATEN, BOUNCE, JOY, markOf, NOD, ROAR, SALUTE, SIGN } from '../players/joy';
 import { Party } from './party';
 import { begin, choose, run } from './gather'; import { Pyro } from './pyro'; import { AimLine } from './aimline'; import { Broadcast, choose as pickTech, Facts, TechKind, TechView } from './tech'; import { floorAt, inAir, landing, standStep, toCrowd } from '../sim/stands'; import { frontDive } from '../players/dives';
 import { BACKUP, FIELD, KEEP, LEAN, SHOTS, STANCE, UMPIRE, READY } from '../players/actions'; import { BAT, BOWL, batterMood, bowlerMood, drive, Form, greenZone, groove, RHYTHM, windows, ZONE, type Mood } from './mood'; import { ACTIONS } from '../players/bowling';
@@ -22,6 +22,7 @@ import { ContactShadows, ROPE, STUMP_Z, Wicket } from '../world/field';
 import type { Crowd } from '../world/crowd';
 import type { Stadium } from '../world/stadium';
 import { Actor, batRetarget, strokeStart } from './actor';
+import { Handshake } from './handshake';
 import { CameraRig, ReplayAngle } from './camera';
 import { catchChance, FieldPlan, Intercept, planField, regionName, runsAvailable } from './fielding';
 import { Recorder } from './replay';
@@ -116,7 +117,7 @@ export class Game {
   // ------------------------------------------------------------------ between balls
   start() { this.E.scene.add(this.pyro.points, this.aimLine.mesh); this.cast(); this.exT = .5; this.nextBall(true); }
   private nextBall(first = false) {
-    const m = this.match, i = m.i, h = this.hand; this.jobs = []; this.adv = 0; this.wantOut = false; this.near = null; this.ropeT = 0; this.relay = ''; this.ropeSee = null; this.techNext = this.keepTech ? this.techNext : null; this.doubt = null; this.over = false; this.landT = 0; this.land = inAir(); this.crowd.u.uHit.value.set(0, -99, 0, 9); this.phase = 'ready'; this.t = 0; this.ts = 1; this.live = false; this.holder = null; this.shying = null; this.pick = this.contact = this.aiPlan = null; this.touched = this.beaten = this.padHit = this.locked = this.noBall = false; this.pitchAt = null; this.plan = null; this.catcher = null; this.throwing = null; this.outcome = null; this.bigMoment = null; this.outHow = null; this.runs = { n: 0, going: false, back: false, want: 0, t: 0 }; this.meter = 0; this.gather = 0; this.lastText = '';
+    const m = this.match, i = m.i, h = this.hand; this.jobs = []; this.hands = []; this.adv = 0; this.wantOut = false; this.near = null; this.ropeT = 0; this.relay = ''; this.ropeSee = null; this.techNext = this.keepTech ? this.techNext : null; this.doubt = null; this.over = false; this.landT = 0; this.land = inAir(); this.crowd.u.uHit.value.set(0, -99, 0, 9); this.phase = 'ready'; this.t = 0; this.ts = 1; this.live = false; this.holder = null; this.shying = null; this.pick = this.contact = this.aiPlan = null; this.touched = this.beaten = this.padHit = this.locked = this.noBall = false; this.pitchAt = null; this.plan = null; this.catcher = null; this.throwing = null; this.outcome = null; this.bigMoment = null; this.outHow = null; this.runs = { n: 0, going: false, back: false, want: 0, t: 0 }; this.meter = 0; this.gather = 0; this.lastText = '';
     const film = this.rig.cine ? REEL[this.sceneN++ % REEL.length] : null; this.bullet = film === 'bullet'; this.scene = film === 'bullet' ? 'six' : film; if (this.scene && --this.scenesLeft < 0) { this.scenesLeft = 99; this.reelDone?.(); } this.chances = []; this.seen = this.track = null; this.asked = this.reviewed = false; this.askEnd = 0; this.flown = []; this.flownPitch = -1; this.endPictures(); this.trail.reset(); this.chaser = -1; this.hud.caption(''); this.wickets.forEach((w) => w.reset()); this.ball = newBall(); this.A = this.batter(i.striker); this.B = this.batter(i.nonStriker); for (const [k, a] of this.batters) if (k !== i.striker && k !== i.nonStriker) { this.kill(a); this.batters.delete(k); }
     const spin = isSpin(this.bowler.style), kIdx = this.field.findIndex((a) => a.role === 'keep'), bIdx = i.bowler; if (!this.userBowls) this.fieldName = this.aiField(); else if (fieldProblem(this.fieldSet, this.pp)) this.fieldName = 'attack';
     // batters
@@ -257,8 +258,15 @@ export class Game {
     const tgt = this.catcher?.p ?? P.boundary!.p, others = this.field.map((a, i) => i).filter((i) => i !== main && this.field[i].role !== 'keep' && i !== this.match.i.bowler).sort((a, b) => this.field[a].distTo(tgt[0], tgt[2]) - this.field[b].distTo(tgt[0], tgt[2])); const b2 = this.field[others[0]]; if (b2 && this.catcher) b2.goto(lerp(b2.pos[0], tgt[0] * 1.08, .7), lerp(b2.pos[2], tgt[2] * 1.08, .7), 5.6, 2.5);
     if (this.catcher || (!this.plan.boundary!.six && this.plan.boundary!.t > 3.2)) for (const e of [1, -1]) { const g = this.guard(e, main); if (g) { g.goto(0, e * (STUMP_Z + .55), 5.8, .15); } } if (this.B.play === null) this.B.look = this.ballPos;
     if (!this.userBats || this.setup.autoRun) this.after(.42, () => this.aiCall());
+    this.lunge(P, main);
     // a four beating the field: pick it up from a low camera on the rope, looking back at the chase
     const F = P.boundary; if (F && !F.six && !this.catcher && F.t > 2.1) this.after(F.t - 1.5, () => { if (!this.live || this.phase !== 'play') return; const an = Math.atan2(F.p[0], F.p[2]) + (this.rng.chance(.5) ? .20 : -.20); this.rig.rope = [Math.sin(an) * 65.2, 1.05, Math.cos(an) * 65.2]; this.rig.cut('rope'); });
+  }
+  /** a hard hit just past somebody: he throws himself at it all the same, and it beats his fingers */
+  private lunge(P: FieldPlan, main: number) {
+    if (this.scene || !this.touched) return; const stop = Math.min(1.5, (P.best?.t ?? 9) - .15); let who = -1, gap = 3.3, at: FieldPlan['path'][number] | null = null;
+    this.field.forEach((a, i) => { if (i === main || i === this.match.i.bowler || a.role === 'keep' || a.play && a.play.kind !== 'ready') return; let d = 9, q = at; for (const s of P.path) { if (s.t < .28) continue; if (s.t > stop) break; const e = a.distTo(s.p[0], s.p[2]); if (e < d) { d = e; q = s; } } if (q && d > 1.35 && d < gap && q.p[1] < 1.3 && Math.hypot(q.v[0], q.v[2]) > 10) { gap = d; who = i; at = q; } });
+    const s = at as FieldPlan['path'][number] | null; if (!s || !this.rng.chance(.85)) return; const a = this.field[who], k = Math.max(1.02, gap - .55) / gap, p: V3 = [a.pos[0] + (s.p[0] - a.pos[0]) * k, Math.max(.06, s.p[1] * .8), a.pos[2] + (s.p[2] - a.pos[2]) * k], it: Intercept = { who, t: s.t, p, v: s.v, take: 'diveCatch', margin: 0 }, g = choose(a, it, this.rng), gen = this.planT; this.after(Math.max(0, s.t - g.lead), () => { if (this.planT === gen && this.live && !a.play) begin(a, g, it, () => false); });
   }
   /** the player receiving throws at end e (+1 striker's end) */
   private guard(e: number, not: number): Actor | null { const keep = this.field.findIndex((a) => a.role === 'keep'), first = e > 0 ? keep : this.match.i.bowler; if (first !== not) return this.field[first]; let b: Actor | null = null, d = 1e9; this.field.forEach((a, i) => { if (i === not || i === keep || i === this.match.i.bowler) return; const q = a.distTo(0, e * STUMP_Z); if (q < d) { d = q; b = a; } }); return b; }
@@ -298,6 +306,7 @@ export class Game {
 
   // ------------------------------------------------------------------ running
   private progress() { const A = this.A.pos[2], from = this.runs.n % 2 === 0 ? 1 : -1; return clamp((8.8 - from * A) / 17.6, 0, 1); }
+  private hands: Handshake[] = [];
   private go() { const R = this.runs, dirA = R.n % 2 === 0 ? -1 : 1; this.snd.call(true); R.going = true; R.back = false; R.t = this.t; const lane = 1.35; for (const [a, d, x] of [[this.A, dirA, 1.95 * this.armSide], [this.B, -dirA, -lane * this.armSide]] as [Actor, number, number][]) { if (a.play && (/shot|lift|settle/.test(a.play.kind))) { a.play.end = Math.min(a.play.end, Math.max(a.play.t + .05, .22)); a.play.hold = false; } a.rest = null; a.still = false; a.accel = 9; a.goto(x, d * 9.35, 7.3, .25); a.turn = 12; a.look = this.ballPos; a.lookW = .5; } }
   private turnBack() { this.snd.call(false); const R = this.runs, dirA = R.n % 2 === 0 ? 1 : -1; R.back = true; R.want = R.n; this.A.goto(this.A.pos[0], dirA * 9.35, 7.3, .25); this.B.goto(this.B.pos[0], -dirA * 9.35, 7.3, .25); }
   private aiCall() {
@@ -476,8 +485,8 @@ export class Game {
     const close = (a: Actor) => { this.rig.subject = a; this.rig.cut('close'); }; close(hero); this.after(3.0, () => { if (!tie) close(glum); });
     this.after(5.4, () => { const c: V3 = chased || tie ? [.1, 0, 5.9] : [4.6, 0, 1.5]; if (this.party && home) this.party.shower(c); if (chased) { put(A, -.5, 6.0, [.5, 5.8]); put(B, .5, 5.8, [-.5, 6.0]); A.yaw = A.yawT = -.35; B.yaw = B.yawT = .35; A.act('joy', SALUTE, {}, 0); B.act('joy', SALUTE, { t: .3 }, 0); } this.rig.angle = { pos: [c[0] + 1.2, .75, c[2] + (chased ? 5.4 : 7.6)], look: [c[0], chased ? 1.75 : 2.0, c[2]], track: 0, fov: 36, blur: .25 }; this.rig.cut('replay'); });
     // hands are shaken in the middle, whoever won
-    this.after(8.4, () => { const X = -3.2, mates = [bowler, near[0]]; [A, B].forEach((p, i) => { const q = mates[i], z = 1.4 + i * 1.5; put(p, X - .47, z, [X + .5, z]); put(q, X + .47, z, [X - .5, z]); p.look = [X + .5, 1.6, z]; q.look = [X - .5, 1.6, z]; p.lookW = q.lookW = .8; p.act('shake', SHAKE_BAT, { t: .12 * i }, 0); q.act('shake', SHAKE, { t: .12 * i }, 0); }); near.slice(1, 6).forEach((a, i) => { put(a, X + 1.7 + i * .25, -.6 + i * 1.15, [X, 2]); a.act('joy', JOY.clap, { t: i * .13, end: 2.3 }, 0); }); near.slice(6).forEach((a, i) => put(a, 22 + i * 5, -20 + i * 9, [0, 0])); this.rig.angle = { pos: [X - .9, 1.35, 7.4], look: [X + .1, 1.12, 1.9], track: 0, fov: 27, blur: .45 }; this.rig.cut('replay'); });
-    this.after(10.7, () => this.closeMatch());
+    this.after(8.4, () => { const X = -3.2, mates = [bowler, near[0]]; [A, B].forEach((p, i) => { const q = mates[i], z = 1.4 + i * 1.5; put(p, X - .57, z, [X + .5, z]); put(q, X + .57, z, [X - .5, z]); this.hands.push(new Handshake(p, q, .08 + .14 * i)); }); near.slice(1, 6).forEach((a, i) => { put(a, X + 1.7 + i * .25, -.6 + i * 1.15, [X, 2]); a.act('joy', JOY.clap, { t: i * .13, end: 2.3 }, 0); }); near.slice(6).forEach((a, i) => put(a, 22 + i * 5, -20 + i * 9, [0, 0])); this.rig.angle = { pos: [X - .9, 1.35, 7.4], look: [X + .1, 1.12, 1.9], track: 0, fov: 27, blur: .45 }; this.rig.cut('replay'); });
+    this.after(11.3, () => this.closeMatch());
   }
   private closeMatch() { if (!this.ending) return; this.ending = 0; this.jobs = []; this.rig.cut('orbit'); this.exT = .5; this.hud.finish(this, this.winner, false); this.hud.result(this, this.winner); }
   /** the best all-round day of the match: runs, how fast they came, and wickets */
@@ -628,7 +637,7 @@ export class Game {
       if (this.phase === 'runup') { const beat = Math.floor(b.phase * 2); if (beat !== this.foot && b.speed > 1.5) { this.foot = beat; this.snd.footstep(clamp(b.speed / 6, .3, 1) * (this.userBowls ? .7 : .45)); } const u = clamp((b.pos[2] - this.runStart) / Math.max(.1, this.runZ - this.runStart), 0, 1); if (this.userBowls && !this.locked) { this.meter = clamp(u * .72 + (b.play ? smooth(-.55, 0, b.play.t) * .28 : 0), 0, 1); this.hud.meter(this.meter); } if (!b.play && (b.pos[2] >= this.runZ - .12 || !b.target)) this.deliver(); if (this.A.rest === stanceClip && u > .55) { this.A.act('settle', new Clip([[0, STANCE], [.35, READY]]), { mir: this.hand < 0, hold: true }, .1); this.A.rest = readyClip; this.B.act('settle', new Clip([[0, LEAN], [.55, BACKUP]]), { mir: this.B.restMir, hold: true }, .1); this.B.rest = backupClip; this.ump[0].act('bend', UMPIRE.bend, { hold: true }, .2); } }
       if (this.phase === 'flight') { this.readCue(); if (this.aiPlan && !this.pick && this.ball.t >= this.aiPlan.at) this.playShot(this.aiPlan.aim, this.aiPlan.loft, this.aiPlan.defend, this.aiPlan.special); if (this.userBats && !this.pick && !this.touched && this.ball.p[2] > 4 && this.ball.p[0] * this.hand - this.stand > .62) this.leave(); }
       if (this.phase === 'flight' && this.live) this.flown.push([...this.ball.p]); if (this.live && !this.holder) this.stepBall(dt); else if (!this.holder && this.ballMesh.visible && this.phase !== 'wait') this.strayBall(dt);
-      this.stepRuns(); solidBodies(this.actors, this.runs.going ? this.A : null, this.runs.going ? this.B : null, dt); for (const a of this.actors) a.update(dt);
+      this.stepRuns(); if (this.hands.length) { for (const q of this.hands) q.update(dt); if (this.hands.every((q) => q.done)) this.hands = []; } solidBodies(this.actors, this.runs.going ? this.A : null, this.runs.going ? this.B : null, dt); for (const a of this.actors) a.update(dt);
       const p = this.ball.p, V = this.ball.v, S = this.shown; if (this.holder) {
         const H = this.holder, left = H === b && this.bowler.leftArm || H.inLeft; if (H.cradle > 0) { if (H.ch.hold(p, !left) <= 0) H.cradle = 0; } else H.ch.palm(p, !left); if (this.heldBy !== H || this.heldLeft !== left) { if (!this.heldBy && H.reach) for (let k = 0; k < 3; k++) S[k] = H.reach[k]; /* the ball got here between two pictures */ const gap = Math.hypot(S[0] - p[0], S[1] - p[1], S[2] - p[2]); this.heldBy = H; this.heldLeft = left; this.grabbed = gap; for (let k = 0; k < 3; k++) this.slack[k] = this.phase === 'ready' || gap > 1.2 ? 0 : S[k] - p[k]; } const f = Math.exp(-dt * 22); for (let k = 0; k < 3; k++) { this.slack[k] *= f; S[k] = p[k] + this.slack[k]; }
       } else { this.heldBy = null; const a = this.live ? this.acc : 0; for (let k = 0; k < 3; k++) S[k] = p[k] + V[k] * a; if (S[1] < BALL_R) S[1] = BALL_R; }

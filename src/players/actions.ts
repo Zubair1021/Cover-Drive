@@ -15,16 +15,16 @@ export const BASIS: Ctl = ctlFrom({
   el: [0.22, 0.08, 0.97], er: [0.07, 0.83, 0.56], fl: [0, 0, .11, -70, 0], fr: [.0, 0, -.35, -88, 0], kn: [6, 6],
   bat: [-0.31, 0.78, 0.02], bd: n3(0.09, -0.81, -0.58), bf: n3(-0.84, 0.55, -0.03),
 });
-/** Waiting for the ball: feet a shoulder apart along the crease line, knees soft, chest to the off side, both gloves together over the front
- * thigh and the toe of the bat resting behind the back foot. */
-export const STANCE: Ctl = ctlFrom({ pel: [0.1, 0.9, -0.08], pr: [18, -76, 0], sp: [15, 4, 0], hd: [-17, 60, 3], kn: [4, 4], fl: [0.09, 0, 0.24, -54, 0], bat: [-0.154, 0.742, -0.112], bd: n3(0.273, -0.797, -0.539), bf: n3(-0.986, -0.029, 0.166), el: [0.359, -0.716, 0.599], er: [0.507, -0.86, 0.061] }, BASIS);
+/** Waiting for the ball: feet well apart, sitting into bent knees, chest over the toes and the head level above them, both gloves together in
+ * front of the thighs and the toe of the bat resting behind the back foot. */
+export const STANCE: Ctl = ctlFrom({ pel: [0.13, 0.84, -0.03], pr: [25, -72, 0], sp: [23, 5, 0], hd: [-25, 58, 3], kn: [8, 6], fl: [0.11, 0, 0.28, -52, 0], fr: [0, 0, -0.33, -85, 0], bat: [-0.222, 0.604, 0.075], bd: n3(0.166, -0.71, -0.685), bf: n3(-0.65, 0.581, 0.49), el: [0.454, -0.401, 0.796], er: [0.64, 0.163, 0.751] }, BASIS);
 /** bat picked up as the bowler lets go: hands by the back hip, blade towards second slip, front elbow at the bowler */
-export const READY: Ctl = ctlFrom({ pel: [0.1, 0.875, -0.11], pr: [19, -79, 0], sp: [14, 2, 0], hd: [-14, 64, 3], kn: [4, 4], fl: [0.09, 0, 0.24, -54, 0], bat: [-0.401, 0.856, -0.239], bd: n3(-0.1, 0.609, -0.787), bf: n3(-0.573, -0.164, 0.803), el: [-0.667, -0.316, 0.675], er: [-0.378, 0.501, 0.779] }, BASIS);
+export const READY: Ctl = ctlFrom({ pel: [0.12, 0.85, -0.08], pr: [24, -77, 0], sp: [22, 2, 0], hd: [-23, 63, 3], kn: [8, 6], fl: [0.11, 0, 0.28, -52, 0], fr: [0, 0, -0.33, -85, 0], bat: [-0.443, 0.836, -0.417], bd: n3(-0.069, 0.677, -0.732), bf: n3(-0.374, -0.105, 0.922), el: [-0.706, -0.092, 0.702], er: [-0.591, -0.398, 0.702] }, BASIS);
 /** where the bat passes on its way down again after a ball left alone */
 const LOWER = { bat: [-.31, .99, -.14] as V3, bd: n3(-.04, .61, -.79), bf: n3(-.87, .14, .47), el: [-.12, .08, .99] as V3, er: [-.81, .03, .58] as V3 };
 /** relaxed stand between strokes: upright, the top hand has let go and the bat hangs from the bottom hand, as it does when running */
 export const RELAX: Ctl = ctlFrom({ pel: [.0, .955, -.13], pr: [4, -40, 2], sp: [6, 8, -2], hd: [-4, 22, 2], el: [.6, -.3, -.75], er: [-.45, -.2, -.85], hl: [.25, .90, .02], gl: .35, at: [0, 1], fl: [.09, 0, .10, -26, 0], fr: [-.02, 0, -.21, -66, 0], kn: [6, 0], bat: [-.33, .84, -.04], bd: n3(.20, -.57, .80), bf: n3(.08, -.80, -.59) }, BASIS);
-export const LIFT: Partial<Ctl> = { pel: [0.09, 0.85, -0.15], pr: [20, -82, 0], sp: [14, -2, 1], hd: [-13, 66, 5], kn: [4, 4], fl: [0.09, 0, 0.24, -54, 0], bat: [-0.416, 1.119, -0.358], bd: n3(-0.049, 0.897, -0.44), bf: n3(-0.777, -0.332, 0.535), el: [-0.911, -0.058, 0.408], er: [-0.49, 0.523, 0.697] };
+export const LIFT: Partial<Ctl> = { pel: [0.11, 0.85, -0.13], pr: [22, -81, 0], sp: [18, -1, 1], hd: [-18, 66, 4], kn: [8, 6], fl: [0.11, 0, 0.28, -52, 0], fr: [0, 0, -0.33, -85, 0], bat: [-0.416, 1.119, -0.358], bd: n3(-0.049, 0.897, -0.44), bf: n3(-0.777, -0.332, 0.535), el: [-0.911, -0.058, 0.408], er: [-0.49, 0.523, 0.697] };
 /** the partner at the bowler's end while nothing happens: weight on one leg, a hand on the hip, the other on the bat with its toe on the ground */
 export const LEAN: Ctl = ctlFrom({ pel: [-0.02, 0.955, 0], pr: [2, -14, -3], sp: [5, 4, 4], hd: [0, 10, 0], hl: [0.235, 0.985, -0.02], el: [1, 0.05, -0.45], gl: 0.5, er: [-0.778, 0.616, 0.122], fl: [0.17, 0, 0.09, 16, 0], fr: [-0.09, 0, -0.02, -20, 0], kn: [6, 0], at: [0, 1], bat: [-0.425, 0.901, 0.196], bd: n3(0.263, -0.948, 0.179), bf: n3(-0.285, 0.942, -0.179) }, RELAX);
 /** and as the bowler comes past: low, leaning up the pitch, bat stretched out behind him with its toe inside the crease */

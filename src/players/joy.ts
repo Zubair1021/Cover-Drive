@@ -24,12 +24,13 @@ export const BOUNCE = c([[0, {}], ...[0, .56, 1.12, 1.68].flatMap((t): [number, 
   [t + .12, { pel: [0, .86, -.02], pr: [8, 0, 0], sp: [6, 0, 0], hl: [.32, 1.40, .30], hr: [-.32, 1.40, .30], kn: [6, 6] }], [t + .34, { pel: [0, 1.10, 0], pr: [0, 0, 0], sp: [-4, 0, 0], hd: [-12, 0, 0], hl: [.30, 1.86, .22], hr: [-.30, 1.88, .22], el: [1, -.4, .1], er: [-1, -.4, .1], fl: [.12, .11, .03, 8, -18], fr: [-.12, .11, -.02, -8, -18] }]]), [2.3, {}]]);
 /** it is over and they have lost: hands go to the hips, the head drops and shakes once */
 export const BEATEN = c([[0, {}], [.7, { pel: [.02, .955, 0], pr: [6, 0, 2], sp: [10, 0, 0], hd: [24, 0, 0], hl: [.24, 1.0, .05], hr: [-.24, 1.0, .05], el: [1, .1, -.4], er: [-1, .1, -.4], gl: .5, gr: .5 }], [1.5, { hd: [26, 14, 0] }], [2.1, { hd: [26, -12, 0] }], [2.8, { hd: [22, 0, 0], sp: [12, 4, 0] }]]);
-/** a firm handshake, two easy pumps */
-const grip: Partial<Ctl> = { pel: [0, .965, .03], pr: [3, 14, 0], sp: [3, 6, 0], hd: [-2, -8, 0], hr: [-.07, 1.04, .46], er: [-.6, -.8, -.2], wr: [70, 0, 0], gr: .45, fr: [-.11, 0, .12, -6, 0] };
-const one: Partial<Ctl> = { ...grip, hl: [.27, .87, .02], el: [.6, -.1, -.8] };
-export const SHAKE = c([[0, {}], [.45, one], [.7, { ...one, hr: [-.07, .98, .46] }], [.95, { ...one, hr: [-.07, 1.06, .46] }], [1.2, { ...one, hr: [-.07, .99, .46] }], [1.45, one], [2.0, {}]]);
+/** a handshake: when the hand goes out, when the two hands have closed on each other, when they let go. Where the hands are is worked out in match/handshake.ts */
+export const GRASP = { reach: .10, shut: .56, open: 1.86 };
+const lean: Partial<Ctl> = { pel: [-.02, .962, .05], pr: [4, 16, 0], sp: [4, 8, 0], hd: [-3, -12, 0], er: [-.42, -.9, -.12], fr: [-.11, 0, .20, -5, 0], fl: [.13, 0, -.05, 14, 0] };
+const shake = (left: Partial<Ctl>, base: Ctl) => new Clip([[0, {}], [GRASP.reach + .16, { ...lean, ...left, hr: [-.16, .98, .34], gr: .20 }], [GRASP.shut - .12, { ...lean, ...left, hr: [-.07, 1.0, .42], gr: .20 }], [GRASP.shut + .03, { ...lean, ...left, gr: .60 }], [GRASP.shut + .5, { ...lean, ...left, hd: [3, -12, 0] }], [GRASP.open - .1, { ...lean, ...left, hd: [-3, -12, 0], gr: .60 }], [GRASP.open + .08, { ...lean, ...left, gr: .22 }], [GRASP.open + .80, { gr: .4 }]], base);
+export const SHAKE = shake({ hl: [.26, .87, .02], el: [.6, -.1, -.8] }, { ...up, hl: [.25, .88, .04], hr: [-.25, .88, .04], el: [.5, -.1, -.85], er: [-.5, -.1, -.85], gl: .5, gr: .5 } as Ctl);
 /** the same for a batter, with the bat resting in the left hand */
-export const SHAKE_BAT = new Clip([[0, {}], [.45, grip], [.7, { ...grip, hr: [-.07, .98, .46] }], [.95, { ...grip, hr: [-.07, 1.06, .46] }], [1.2, { ...grip, hr: [-.07, .99, .46] }], [1.45, grip], [2.0, {}]], { ...up, hl: [.31, .85, .02], el: [.5, -.2, -.85], at: [1, 0], bat: [.33, .84, .0], bd: [-.17, -.80, .57], bf: [-.08, -.60, -.80] } as Ctl);
+export const SHAKE_BAT = shake({}, { ...up, hl: [.31, .85, .02], el: [.5, -.2, -.85], at: [1, 0], bat: [.33, .84, .0], bd: [-.17, -.80, .57], bf: [-.08, -.60, -.80] } as Ctl);
 
 const batUp = (y: number, x = -.34): Partial<Ctl> => ({ bat: [x, y, .24], bd: [-.10, .97, .16], bf: [.1, -.15, 1], er: [-.9, -.3, 0] }), batDown: Partial<Ctl> = { bat: [-.27, .98, .26], bd: [-.10, -.96, .25], bf: [.1, .2, 1] };
 const salute = ctlFrom({ pel: [0, .97, 0], at: [0, 1], hl: [.29, .90, .06], el: [.5, 0, -1], er: [-.6, -.4, -.6], fl: [.13, 0, .05, 14, 0], fr: [-.13, 0, -.02, -10, 0], gl: .5, gr: 1 });

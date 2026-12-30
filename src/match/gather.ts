@@ -1,7 +1,7 @@
 // How a fielder meets the ball: which kind of take fits the run, the ball and the time left, and the timing of feet and hands.
 // The hands follow the real ball from in front, close round it at contact and then give with it; nothing pulls the ball in.
 import { clamp, smooth, V3, wrapPi } from '../core/math';
-import { frontDive, leap, Move, sideDive, slide } from '../players/dives';
+import { FAST, frontDive, leap, Move, sideDive, slide } from '../players/dives';
 import { barrierClip, catchClip, gloveClip, scoopClip, swoopClip, TakeClip } from '../players/takes';
 import type { Actor } from './actor';
 import type { Take } from './fielding';
@@ -14,9 +14,11 @@ export function choose(a: Actor, it: Meet, r: { next(): number }, keeper = false
   let fx = -vx / vl, fz = -vz / vl; if (vl < 2 && d > 1) { fx = ux; fz = uz; }
   if ((far && d > 1.0) || (it.take === 'catchHigh' && h > 2.12) || it.take === 'flick') {
     // full-length efforts: the run-up speed, the angle of the ball and its height choose the movement
-    const square = ux * -vx / vl + uz * -vz / vl, pace = clamp(Math.min((d - 1.05) / .52, (d - 1.1) / Math.max(.4, left - .25)), 1.3, 5.6); let m: Move, yaw = Math.atan2(fx, fz), mir = false, both = true;
-    if (!far) { m = leap(h); mir = r.next() < .5; both = false; } else if (it.take === 'dive' && h < .22 && d > 2.4 && r.next() < .6) { m = slide(pace, h); yaw = Math.atan2(ux, uz); mir = r.next() < .75; both = false; }
-    else if ((square > .62 || vl < 3) && h < .75) { m = frontDive(pace, h); yaw = Math.atan2(ux, uz); }
+    const square = ux * -vx / vl + uz * -vz / vl, pace = clamp(Math.max(Math.min((d - 1.05) / .64, (d - 1.1) / Math.max(.4, left - .2)), Math.min(a.speed, (d - 1.05) / .64)), 1.3, FAST), chase = square < -.25 && vl > 3; let m: Move, yaw = Math.atan2(fx, fz), mir = false, both = true;
+    if (!far) { m = leap(h); mir = r.next() < .5; both = false; } else if (it.take === 'dive' && h < .22 && d > 2.2 && r.next() < (chase ? .62 : square < .75 ? .5 : .25)) { // feet first. The ball goes past on the side it comes from: a ball across the slide is met with both hands
+      const side = ux * fz - uz * fx; both = !chase && Math.abs(square) < .8 && r.next() < .7; m = slide(pace, h, both); yaw = Math.atan2(ux, uz); mir = chase || Math.abs(side) < .25 ? r.next() < .7 : side > 0; }
+    else if (chase && h < .75) { /* hauling in a ball that runs away: one arm at full stretch */ m = frontDive(pace, h, false, r.next() < .7); yaw = Math.atan2(ux, uz); mir = r.next() < .7; both = !m.one; }
+    else if ((square > .62 || vl < 3) && h < .75) { m = frontDive(pace, h, false, d > 3 && r.next() < .3); both = !m.one; mir = m.one! && r.next() < .7; yaw = Math.atan2(ux, uz); }
     else { m = sideDive(pace, h, h > .30 && r.next() < .45); both = m.ball[0] > 0 && !m.one; yaw = Math.atan2(-uz, ux); if (Math.sin(yaw) * -vx + Math.cos(yaw) * -vz < 0) { yaw = Math.atan2(uz, -ux); mir = true; } }
     const lead = Math.min(-m.clip.start, left), on = m.kind === 'dive' ? m.go(-lead) * s : 0, at = spot(it.p, m.ball, yaw, mir, s); return { kind: m.kind === 'leap' ? 'catch' : 'dive', name: m.kind, T: null, m, x: at[0] + ux * on, z: at[1] + uz * on, yaw, mir, both, lead, free: m.kind === 'dive' ? Math.max(.6, m.up - .26) : .5 };
   }

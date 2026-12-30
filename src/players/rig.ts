@@ -156,7 +156,7 @@ export function solve(b: Body, c: Float32Array, o: Pose, opt: SolveOpts = {}): P
     if (attach < 1) {
       R3(tgt, c, kH, s); // wrist target
       if (relW > .5) { sub(T1, J[O + Sd.Arm], J[Bn.Spine2]); qrot(T1, chestQ, T1); addS(T1, T1, p[Bn.Spine2], 1); tgt[0] += T1[0]; tgt[1] += T1[1]; tgt[2] += T1[2]; }
-      const tk = opt.take && (!opt.take.side || opt.take.side === (si ? -1 : 1)) ? opt.take : null; if (tk) { cupHand(S, tk, si, cupQ, cupAt); mix(tgt, tgt, cupAt, tk.w); }
+      const tk = opt.take && (!opt.take.side || opt.take.side === (si ? 1 : -1)) ? opt.take : null; if (tk) { cupHand(S, tk, si, cupQ, cupAt); mix(tgt, tgt, cupAt, tk.w); }
       vcopy(pole, bat.e[si]); clavicle(b, o, si); reachArm(b, o, si, true);
       const hq = q[O + Sd.Hand]; qaxis(Q1, S.curl[0], S.curl[1], S.curl[2], c[kW] * DEG); qaxis(Q2, S.p0[0], S.p0[1], S.p0[2], c[kW + 2] * DEG); qmul(Q1, Q1, Q2); qaxis(Q2, S.l0[0], S.l0[1], S.l0[2], c[kW + 1] * DEG); qmul(Q1, Q2, Q1); qbetween(Q2, S.h0, S.l0); qmul(Q1, Q1, Q2); qmul(hq, q[O + Sd.Fore], Q1); if (tk) qslerp(hq, hq, cupQ, tk.w);
       twist(S, q, O);
